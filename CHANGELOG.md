@@ -2,9 +2,17 @@
 
 ## Unreleased
 
+### Breaking Changes
+- `--json` output is camelCase (`accountId`, `resourceId`, `checkId`) and has `schemaVersion`. `llm` is now an object (`status`, `line`, `model`, `labelled`).
+
 ### Added
 - Analyzers: `iam` and `s3` (global); `securityhub`, `inspector2`, `guardduty`, `access-analyzer`, `config`, `kms`, `secretsmanager`, `network`, `data` and `compute` (regional). They cover the security-adjacent StackWise rules; `docs/stackwise-parity.md` lists what is covered and why the rest is not.
 - `iam/read-only-policy.json` now lists every action the analyzers call, and still nothing else.
+- Finding model: stable `id`, `service`, `source` (`rule`, `securityhub`, `inspector2`, `guardduty`, `access-analyzer`, `config`), `suppressed`, and `label`.
+- HTML report: severity counts, Fix first, findings by service, coverage per analyzer and region, finding cards, and a Suppressed section. No script; the Content Security Policy blocks every load.
+- Suppression: resources tagged `aws-sec-agent:suppress` keep their findings in a separate section, out of the counts. Adds `tag:GetResources` to the IAM policy.
+- Local model labels: Ollama labels findings confirm, false positive or unsure. `--no-llm` skips it; an unreachable model leaves the findings as they are.
+- MCP: `get_finding` and `get_analyzer`, next to `scan_account` and `list_analyzers`.
 
 ### Changed
 - The read-only tests reject reads that return data instead of configuration (`secretsmanager:GetSecretValue`, `s3:GetObject`, `lambda:GetFunction`, `ec2:GetPasswordData`, ...). Secrets Manager is allowed for metadata (`ListSecrets`).

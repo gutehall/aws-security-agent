@@ -50,8 +50,11 @@ def _finding(raw: dict) -> Finding:
         f"{k}={v}" for k, v in sorted(principal.items())
     ) or "an external principal"
     actions = ", ".join(raw.get("action") or [])
+    kind = raw.get("resourceType", "").split("::")  # AWS::S3::Bucket -> s3
     return Finding(
         analyzer=NAME,
+        source="access-analyzer",
+        service=kind[1].lower() if len(kind) > 1 else "",
         check_id="IAA-002",
         title=f"{raw.get('resourceType', 'Resource')} is shared outside the zone of trust",
         severity="high" if public else "medium",

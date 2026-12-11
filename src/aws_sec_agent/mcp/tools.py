@@ -27,6 +27,7 @@ from botocore.exceptions import (
 from aws_sec_agent import scan
 from aws_sec_agent.analyzer_registry import BUILT_IN_ANALYZERS
 from aws_sec_agent.config import DEFAULT_CONCURRENCY, MAX_CONCURRENCY
+from aws_sec_agent.models import Finding, ReportData
 
 Progress = Callable[[str], None]
 
@@ -47,8 +48,15 @@ _REFRESH = (
     "for an MFA code."
 )
 
-# One scan at a time per server process.
-_LOCK = threading.Lock()
+
+
+class ScanState:
+    """The last finished scan of this server process; get_finding reads it."""
+
+    def __init__(self) -> None:
+        self.last: ReportData | None = None
+        # One scan at a time.
+        self.lock = threading.Lock()
 
 
 class ToolError(Exception):
@@ -95,6 +103,7 @@ def _aws_error(error: BaseException, what: str) -> ToolError:
 
 
 def scan_account(
+    state: ScanState,
     *,
     profile: str | None = None,
     regions: list[str] | None = None,
@@ -104,7 +113,8 @@ def scan_account(
     progress: Progress | None = None,
     cancelled: Callable[[], bool] | None = None,
 ) -> dict[str, Any]:
-    """Run one read-only scan and return its summary and a short finding list."""
+    """Run one read-only scan, keep it for get_finding, and return its summary and a short
+    finding list. Writes no file."""
     from aws_sec_agent.aws.context import default_regions
 
     profile, chosen = _validate(profile, regions, concurrency, limit)
@@ -122,7 +132,8 @@ def scan_account(
     request = scan.ScanRequest(
         profile=profile, regions=resolved, concurrency=concurrency, use_llm=use_llm
     )
-    with _LOCK:
+    report("Waiting for any other scan to finish")
+    with state.lock:
         report(f"Profile: {profile or 'default credential chain'} · regions: {', '.join(resolved)}")
         try:
             with scan.scan_context(profile, resolved[0]) as ctx:
@@ -137,22 +148,55 @@ def scan_account(
             if "requires MFA" in str(error):
                 raise ToolError(f"{error} {_REFRESH}") from None
             raise
+        state.last = data
     return {
-        "account_id": data.account_id,
+        "accountId": data.account_id,
         "regions": data.regions,
-        "analyzers_run": len(data.analyzers),
-        "by_severity": data.by_severity,
-        "findings": [f.model_dump() for f in data.findings[:limit]],
-        "findings_total": len(data.findings),
+        "analyzersRun": len(data.analyzers),
+        "analyzersFailed": sum(1 for a in data.analyzers if not a.ok),
+        "bySeverity": data.by_severity,
+        "topFixes": [x.model_dump(by_alias=True) for x in data.top_fixes],
+        "findings": [_short(f) for f in data.findings[:limit]],
+        "findingsTotal": len(data.findings),
+        "suppressed": len(data.suppressed),
         "warnings": data.warnings,
-        "llm": data.llm,
+        "llm": data.llm.line,
         "notes": (
-            "No analyzers ran: nothing was checked, so zero findings is not an "
-            "all-clear."
+            "No analyzers ran: nothing was checked, so zero findings is not an all-clear."
             if not data.analyzers
             else "Zero findings covers only the analyzers and regions that ran; read warnings "
-            "for analyzers that failed."
+            "for analyzers that failed. Suppressed findings are not counted."
         ),
+    }
+
+
+def _short(f: Finding) -> dict[str, Any]:
+    return {
+        "id": f.id, "severity": f.severity, "title": f.title, "resourceId": f.resource_id,
+        "region": f.region, "service": f.service, "checkId": f.check_id,
+        "verdict": f.label.verdict if f.label else None,
+    }
+
+
+def get_finding(state: ScanState, finding_id: str) -> dict[str, Any]:
+    """One finding of the last scan in full, suppressed ones included."""
+    if state.last is None:
+        raise ToolError("No scan yet in this session: call scan_account first.")
+    for f in [*state.last.findings, *state.last.suppressed]:
+        if f.id == finding_id:
+            return f.model_dump(by_alias=True)
+    raise ToolError(f"No finding {finding_id} in the last scan (account {state.last.account_id}).")
+
+
+def get_analyzer(analyzer_id: str) -> dict[str, Any]:
+    """One built-in analyzer: scope, what it checks, and its module."""
+    entry = BUILT_IN_ANALYZERS.get(analyzer_id.strip())
+    if entry is None:
+        known = ", ".join(BUILT_IN_ANALYZERS)
+        raise ToolError(f"No analyzer {analyzer_id!r}. Known: {known}")
+    return {
+        "id": analyzer_id.strip(), "scope": entry.scope, "checks": entry.checks,
+        "module": f"aws_sec_agent.analyzers.{entry.module}.{entry.function}",
     }
 
 

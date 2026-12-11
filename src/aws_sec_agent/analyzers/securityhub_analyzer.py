@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from botocore.exceptions import ClientError
 
 from aws_sec_agent.analyzers._shared import (
@@ -16,6 +18,8 @@ from aws_sec_agent.models import Finding
 securityhub = regional_client("securityhub")
 
 NAME = "securityhub"
+# AwsEc2Instance -> ec2, AwsS3Bucket -> s3
+_TYPE_SERVICE = re.compile(r"^Aws([A-Z][a-z0-9]+)")
 FILTERS = {
     "RecordState": [{"Value": "ACTIVE", "Comparison": "EQUALS"}],
     "WorkflowStatus": [
@@ -49,6 +53,7 @@ def analyze_securityhub() -> list[Finding]:
         return [
             Finding(
                 analyzer=NAME,
+                source="securityhub",
                 check_id="HUB-001",
                 title="Security Hub is not enabled",
                 severity="medium",
@@ -68,8 +73,11 @@ def _finding(raw: dict) -> Finding:
     compliance = raw.get("Compliance") or {}
     generator = raw.get("GeneratorId", "")
     control = compliance.get("SecurityControlId") or generator.rsplit("/", 1)[-1] or "HUB"
+    match = _TYPE_SERVICE.match(resources[0].get("Type", ""))
     return Finding(
         analyzer=NAME,
+        source="securityhub",
+        service=match.group(1).lower() if match else "",
         check_id=control,
         title=raw.get("Title", ""),
         severity=severity_from_label((raw.get("Severity") or {}).get("Label")),

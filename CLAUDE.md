@@ -24,8 +24,9 @@ Run the CLI: `.venv/bin/aws-sec-agent --profile <p> --regions eu-west-1 --no-llm
 
 1. `aws.context.ScanContext`: the boto3 session and active region. `scan.caller_account` reads the account id with `sts:GetCallerIdentity`; the CLI exits 1 if that fails.
 2. `analyze.analyze_account`: global analyzers once, then regional analyzers once per region (`ctx.use(region)` switches only between passes), bounded by `--concurrency`.
-3. `llm.review_line`: the report's LLM line. No model is called yet.
-4. `report.build_report`, then `render_html` / `render_json`. The HTML stays one file with inline CSS, no scripts, no external loads.
+   After each regional pass, `suppress.suppressed_arns` reads `aws-sec-agent:suppress` tags; `suppress.apply` marks matching findings.
+3. `llm.review`: optional Ollama labels (stdlib `urllib`, no extra dependency). It only adds `Finding.label`; it never changes findings, severities or counts. Tests replace `llm._http`; an autouse fixture refuses any real model call.
+4. `report.build_report`, then `render_html` / `render_json`. The HTML stays one file with inline CSS, no scripts, no external loads. JSON is `ReportData` dumped with `by_alias=True` (camelCase); bump `SCHEMA_VERSION` in `models.py` when a field changes meaning.
 
 ## Analyzers
 

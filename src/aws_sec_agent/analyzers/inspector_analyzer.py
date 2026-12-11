@@ -35,8 +35,11 @@ def _finding(raw: dict) -> Finding:
     resources = raw.get("resources") or [{}]
     vuln = raw.get("packageVulnerabilityDetails") or {}
     remediation = (raw.get("remediation") or {}).get("recommendation") or {}
+    kind = resources[0].get("type", "").split("_")  # AWS_EC2_INSTANCE -> ec2
     return Finding(
         analyzer=NAME,
+        source="inspector2",
+        service=kind[1].lower() if len(kind) > 1 else "",
         check_id=vuln.get("vulnerabilityId") or raw.get("type", "INSPECTOR"),
         title=raw.get("title", ""),
         severity=severity_from_label(raw.get("severity")),

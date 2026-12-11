@@ -3,6 +3,7 @@ EFS and ElastiCache."""
 
 from __future__ import annotations
 
+from aws_sec_agent.analyzers._shared import for_service
 from aws_sec_agent.aws.scan_scope import regional_client
 from aws_sec_agent.models import Finding
 
@@ -15,7 +16,11 @@ _ENCRYPT = "Encryption at rest is set at creation: restore from an encrypted sna
 
 
 def analyze_data() -> list[Finding]:
-    return [*_rds(), *_efs(), *_elasticache()]
+    return [
+        *for_service("rds", _rds()),
+        *for_service("efs", _efs()),
+        *for_service("elasticache", _elasticache()),
+    ]
 
 
 def _rds() -> list[Finding]:

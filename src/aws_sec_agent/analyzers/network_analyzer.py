@@ -3,6 +3,7 @@ security groups open to the internet, load balancer logging and TLS, API Gateway
 
 from __future__ import annotations
 
+from aws_sec_agent.analyzers._shared import for_service
 from aws_sec_agent.aws.scan_scope import regional_client
 from aws_sec_agent.models import Finding, Severity
 
@@ -23,7 +24,11 @@ OLD_TLS = {"SSLv3", "TLSv1", "TLSv1.1"}
 
 
 def analyze_network() -> list[Finding]:
-    return [*_flow_logs(), *_security_groups(), *_load_balancers(), *_api_domains()]
+    return [
+        *for_service("ec2", [*_flow_logs(), *_security_groups()]),
+        *for_service("elbv2", _load_balancers()),
+        *for_service("apigateway", _api_domains()),
+    ]
 
 
 def _flow_logs() -> list[Finding]:
@@ -60,33 +65,42 @@ def _ports(perm: dict) -> tuple[int, int] | None:
 
 
 def _security_groups() -> list[Finding]:
+    """One finding per group, classified by its worst open rule, so ids stay unique."""
     findings = []
     for page in ec2.get_paginator("describe_security_groups").paginate():
         for group in page.get("SecurityGroups", []):
             group_id = group["GroupId"]
+            every_port = False
+            exposed: list[str] = []
+            rules: list[str] = []
             for perm in group.get("IpPermissions") or []:
                 sources = _open_ranges(perm)
                 if not sources:
                     continue
                 span = _ports(perm)
-                exposed = [
+                every_port = every_port or span is None
+                exposed += [
                     f"{port} ({label})" for port, label in SENSITIVE_PORTS.items()
-                    if span is None or span[0] <= port <= span[1]
+                    if (span is None or span[0] <= port <= span[1])
+                    and f"{port} ({label})" not in exposed
                 ]
                 where = "all ports" if span is None else (
                     f"port {span[0]}" if span[0] == span[1] else f"ports {span[0]}-{span[1]}"
                 )
-                check, severity, title = _classify(exposed, span is None)
-                findings.append(
-                    Finding(
-                        analyzer=NAME, check_id=check, title=title, severity=severity,
-                        resource_id=group_id,
-                        detail=f"{where} from {', '.join(sources)}"
-                        + (f"; includes {', '.join(exposed)}" if exposed else ""),
-                        remediation="Limit ingress to known CIDR ranges, or reach admin ports "
-                        "through SSM Session Manager or a VPN.",
-                    )
+                rules.append(f"{where} from {', '.join(sources)}")
+            if not rules:
+                continue
+            check, severity, title = _classify(exposed, every_port)
+            findings.append(
+                Finding(
+                    analyzer=NAME, check_id=check, title=title, severity=severity,
+                    resource_id=group_id,
+                    detail="; ".join(rules)
+                    + (f"; includes {', '.join(exposed)}" if exposed else ""),
+                    remediation="Limit ingress to known CIDR ranges, or reach admin ports "
+                    "through SSM Session Manager or a VPN.",
                 )
+            )
     return findings
 
 

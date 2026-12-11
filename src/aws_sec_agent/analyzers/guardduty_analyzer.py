@@ -18,6 +18,12 @@ CRITERIA = {
         "service.archived": {"Eq": ["false"]},
     }
 }
+# GuardDuty Resource.ResourceType -> AWS service.
+_TYPE_SERVICE = {
+    "Instance": "ec2", "AccessKey": "iam", "S3Bucket": "s3", "EKSCluster": "eks",
+    "ECSCluster": "ecs", "Container": "ecs", "Lambda": "lambda", "RDSDBInstance": "rds",
+    "RDSLimitlessDB": "rds", "EC2NetworkInterface": "ec2",
+}
 _ENABLE = "Enable GuardDuty in every region you use, with a detector set to ENABLED."
 
 
@@ -73,6 +79,8 @@ def _finding(raw: dict) -> Finding:
     finding_type = raw.get("Type", "")
     return Finding(
         analyzer=NAME,
+        source="guardduty",
+        service=_TYPE_SERVICE.get(resource.get("ResourceType", ""), ""),
         check_id="SEC-010",
         title=raw.get("Title", finding_type),
         severity=_severity(float(raw.get("Severity") or 0)),

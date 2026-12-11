@@ -9,11 +9,14 @@ from aws_sec_agent.analyzer_registry import (
     BUILT_IN_ANALYZERS,
     AnalyzerEntry,
     AnalyzerScope,
+    error_message,
     run_analyzer,
     run_pool,
 )
+from aws_sec_agent.aws.scan_scope import with_scan_context
 from aws_sec_agent.config import DEFAULT_CONCURRENCY
 from aws_sec_agent.models import AnalyzerResult
+from aws_sec_agent.suppress import apply, suppressed_arns
 
 if TYPE_CHECKING:
     from aws_sec_agent.aws.context import ScanContext
@@ -53,9 +56,20 @@ def analyze_account(
         return run_pool(ids, limit, task)
 
     results = run_pass("global", None)
+    arns: dict[str, str] = {}
     for region in regions:
         # Switch only between passes: use() closes the previous region's clients, and every
         # task of the previous pass has finished by now.
         ctx.use(region)
         results.extend(run_pass("regional", region))
-    return results
+        if results and any(r.findings for r in results):
+            try:
+                arns.update(with_scan_context(ctx, suppressed_arns))
+            except Exception as error:
+                results.append(AnalyzerResult(
+                    analyzer="suppress-tags", region=region, ok=False,
+                    error=error_message(error),
+                ))
+    if not arns:
+        return results
+    return [r.model_copy(update={"findings": apply(r.findings, arns)}) for r in results]

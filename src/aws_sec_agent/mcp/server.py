@@ -25,10 +25,15 @@ AWS profile.
 from memory or from the console.
 - Zero findings is not all clear. Read notes, analyzers_run, regions and warnings first: \
 other regions were not scanned, and an analyzer that failed or does not exist checked nothing.
-- Cite resource_id, check_id and severity from the result for every finding you mention.
+- Cite resourceId, checkId and severity from the result for every finding you mention.
+- scan_account returns a short list. Call get_finding with an id for the detail, the \
+remediation and the model label. A model label is a hint, never a reason to drop a finding.
 - The tools are read-only and change nothing in the account. Never say or imply that a \
 remediation ran: the user applies every change.
 """
+
+
+_STATE = tools.ScanState()
 
 
 async def _scan(ctx: "Context", **kwargs: Any) -> dict[str, Any]:
@@ -52,7 +57,7 @@ async def _scan(ctx: "Context", **kwargs: Any) -> dict[str, Any]:
             anyio.from_thread.run(ctx.report_progress, step, None, message, token=token)
 
     def work() -> dict[str, Any]:
-        return tools.scan_account(progress=progress, cancelled=cancel.is_set, **kwargs)
+        return tools.scan_account(_STATE, progress=progress, cancelled=cancel.is_set, **kwargs)
 
     try:
         return await anyio.to_thread.run_sync(work, abandon_on_cancel=True)
@@ -69,6 +74,7 @@ async def _scan(ctx: "Context", **kwargs: Any) -> dict[str, Any]:
 def build_server() -> "MCPServer":
     """The server with its tools. Imports the MCP SDK."""
     from mcp.server.mcpserver import Context, MCPServer
+    from mcp.server.mcpserver.exceptions import ToolError
     from mcp.types import ToolAnnotations
     from pydantic import Field
 
@@ -91,11 +97,37 @@ def build_server() -> "MCPServer":
     ) -> dict[str, Any]:
         """Scan one AWS account read-only with the built-in analyzers. Writes no report file
         and changes nothing in the account. Returns the account id, findings by severity, a
-        finding list, warnings, and notes that say what a zero means."""
+        finding list, warnings, and notes that say what a zero means. Call get_finding for one
+        finding in full."""
         return await _scan(
             ctx, profile=profile, regions=regions, concurrency=concurrency, use_llm=use_llm,
             limit=limit,
         )
+
+    @server.tool(annotations=ToolAnnotations(
+        title="Get one finding", open_world_hint=False, **read_only,
+    ))
+    def get_finding(
+        id: Annotated[str, Field(description="Finding id from scan_account, such as f_0123456789ab.")],  # noqa: E501
+    ) -> dict[str, Any]:
+        """One finding of the last scan in this session, in full: detail, remediation, source,
+        suppression and the model label if any. Does not scan."""
+        try:
+            return tools.get_finding(_STATE, id)
+        except tools.ToolError as exc:
+            raise ToolError(str(exc)) from None
+
+    @server.tool(annotations=ToolAnnotations(
+        title="Get one analyzer", open_world_hint=False, **read_only,
+    ))
+    def get_analyzer(
+        id: Annotated[str, Field(description="Analyzer id from list_analyzers, such as iam or network.")],  # noqa: E501
+    ) -> dict[str, Any]:
+        """One analyzer: scope (regional or global) and what it checks."""
+        try:
+            return tools.get_analyzer(id)
+        except tools.ToolError as exc:
+            raise ToolError(str(exc)) from None
 
     @server.tool(annotations=ToolAnnotations(
         title="List the analyzers", open_world_hint=False, **read_only,

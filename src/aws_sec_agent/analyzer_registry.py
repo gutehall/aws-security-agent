@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, TypeVar
 
 from aws_sec_agent.aws.scan_scope import with_scan_context
-from aws_sec_agent.models import AnalyzerResult
+from aws_sec_agent.models import AnalyzerResult, Finding
 
 if TYPE_CHECKING:
     from aws_sec_agent.analyzers import AnalyzerFunction
@@ -142,14 +142,22 @@ def run_analyzer(
             analyzer=analyzer_id, region=region, ok=False, error=error_message(error),
             analysis_time_ms=elapsed(),
         )
-    stamped = [
-        f if f.region is not None or region is None else f.model_copy(update={"region": region})
-        for f in findings
-    ]
+    stamped = [_stamp(f, analyzer_id, region) for f in findings]
     return AnalyzerResult(
         analyzer=analyzer_id, region=region, ok=True, findings=stamped,
         analysis_time_ms=elapsed(),
     )
+
+
+def _stamp(finding: Finding, analyzer_id: str, region: str | None) -> Finding:
+    """Fill in what the analyzer left out: the scanned region, and the analyzer id as the
+    service."""
+    update: dict[str, str] = {}
+    if finding.region is None and region is not None:
+        update["region"] = region
+    if not finding.service:
+        update["service"] = analyzer_id
+    return finding.model_copy(update=update) if update else finding
 
 
 def run_pool(items: Sequence[T], limit: int, task: Callable[[T], R]) -> list[R]:

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 
+from aws_sec_agent.analyzers._shared import for_service
 from aws_sec_agent.aws.scan_scope import regional_client
 from aws_sec_agent.models import Finding
 
@@ -31,7 +32,11 @@ _IMDS = "Require IMDSv2: set HttpTokens to required."
 
 
 def analyze_compute() -> list[Finding]:
-    return [*_instances(), *_launch_templates(), *_functions(), *_clusters()]
+    return [
+        *for_service("ec2", [*_instances(), *_launch_templates()]),
+        *for_service("lambda", _functions()),
+        *for_service("eks", _clusters()),
+    ]
 
 
 def _instances() -> list[Finding]:
