@@ -1,8 +1,8 @@
 """The optional local-model review of findings.
 
 A model (Ollama or OpenAI-compatible) may later label findings; it never changes a finding,
-its severity, or the counts. No analyzer is registered yet, so there is nothing to review
-and no model is called: this module only says so in the report's LLM line.
+its severity, or the counts. The model review is not built yet, so no model is called: this
+module only says so in the report's LLM line.
 """
 
 from __future__ import annotations

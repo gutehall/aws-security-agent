@@ -27,3 +27,19 @@ def aws_env(monkeypatch, tmp_path):
             credentials.write_text(credentials_body)
 
     return write
+
+
+@pytest.fixture(autouse=True)
+def _no_aws_network(monkeypatch):
+    """No test reaches AWS: a request that a Stubber did not answer fails loudly."""
+
+    def refuse(self, request):
+        raise RuntimeError(f"test tried to reach AWS: {request.url}")
+
+    monkeypatch.setattr("botocore.endpoint.Endpoint._send", refuse)
+
+
+@pytest.fixture
+def no_analyzers(monkeypatch):
+    """Run the scan pipeline with an empty analyzer catalog."""
+    monkeypatch.setattr("aws_sec_agent.analyze.BUILT_IN_ANALYZERS", {})

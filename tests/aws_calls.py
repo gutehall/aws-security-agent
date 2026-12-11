@@ -21,7 +21,31 @@ CONTEXT_MODULE = "aws/context.py"
 CLIENT_FACTORIES = ("regional_client", "global_client")
 READ_PREFIXES = ("describe_", "get_", "list_", "batch_get_")
 STS_METHODS = frozenset({"get_caller_identity"})
-FORBIDDEN_SERVICES = frozenset({"ssm", "secretsmanager", "dynamodb", "sns", "athena"})
+# Secrets Manager is allowed for metadata (list_secrets: rotation settings); its value reads
+# are in DATA_READS below.
+FORBIDDEN_SERVICES = frozenset({"ssm", "dynamodb", "sns", "athena"})
+# Reads that return data, secrets or credentials rather than configuration. The scan reports
+# posture; it never reads what the account stores.
+DATA_READS = frozenset({
+    ("s3", "get_object"),
+    ("s3", "get_object_torrent"),
+    ("secretsmanager", "get_secret_value"),
+    ("secretsmanager", "batch_get_secret_value"),
+    ("secretsmanager", "get_random_password"),
+    ("lambda", "get_function"),  # returns a download URL for the code
+    ("ec2", "get_password_data"),
+    ("ec2", "get_console_output"),
+    ("ec2", "get_console_screenshot"),
+    ("ecr", "get_authorization_token"),
+    ("ecr", "batch_get_image"),
+    ("ecr", "get_download_url_for_layer"),
+    ("glue", "get_connection"),
+    ("glue", "get_connections"),
+    ("codecommit", "get_blob"),
+    ("codecommit", "get_file"),
+    ("cognito-identity", "get_credentials_for_identity"),
+    ("lightsail", "get_instance_access_details"),
+})
 FORBIDDEN_TEXT = re.compile(r"(put_item|assume_role|PutItem|AssumeRole)\w*")
 # Attributes a handle may expose that are not AWS calls. `meta` is left out on purpose:
 # `x.meta.client` is the raw botocore client and would hide its calls from this scan.
@@ -251,6 +275,8 @@ class _Scanner:
                 self.flag(node, f"calls sts.{method}; STS is get_caller_identity only")
         elif not method.startswith(READ_PREFIXES):
             self.flag(node, f"calls {service}.{method}, which is not a read")
+        elif (service, method) in DATA_READS:
+            self.flag(node, f"calls {service}.{method}, which reads data, not configuration")
 
 
 def scan_source(source: str, path: str = "<string>") -> tuple[list[AwsCall], list[Violation]]:

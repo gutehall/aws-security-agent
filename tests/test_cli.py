@@ -6,7 +6,7 @@ from stubs import ACCOUNT, stub_sts
 from aws_sec_agent import __version__, cli
 from aws_sec_agent.cli import DEFAULT_OUT, UsageError, main, parse_cli
 
-pytestmark = pytest.mark.usefixtures("aws_env")
+pytestmark = pytest.mark.usefixtures("aws_env", "no_analyzers")
 
 
 class TestParse:
@@ -69,7 +69,7 @@ class TestEmptyScan:
         stdout = capsys.readouterr().out
         assert f"Account: {ACCOUNT}" in stdout
         assert "Findings: 0" in stdout
-        assert "No analyzers are registered yet: nothing was checked." in stdout
+        assert "No analyzers ran: nothing was checked." in stdout
         assert f"Report: {out}" in stdout
 
     def test_json_and_open(self, monkeypatch, tmp_path, capsys):

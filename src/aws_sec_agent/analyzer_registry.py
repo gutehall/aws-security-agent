@@ -50,8 +50,59 @@ class AnalyzerEntry:
         return fn
 
 
-# Analyzer id -> entry. Empty until the first analyzer lands.
-BUILT_IN_ANALYZERS: Mapping[str, AnalyzerEntry] = {}
+# Analyzer id -> entry, in report order.
+BUILT_IN_ANALYZERS: Mapping[str, AnalyzerEntry] = {
+    "iam": AnalyzerEntry(
+        "global", "iam_analyzer", "analyze_iam",
+        "Inline policies, console users without MFA, roles without a permissions boundary.",
+    ),
+    "s3": AnalyzerEntry(
+        "global", "s3_analyzer", "analyze_s3",
+        "Account and bucket Block Public Access, bucket default encryption.",
+    ),
+    "securityhub": AnalyzerEntry(
+        "regional", "securityhub_analyzer", "analyze_securityhub",
+        "Active failed Security Hub findings (critical, high, medium); Hub enabled.",
+    ),
+    "inspector2": AnalyzerEntry(
+        "regional", "inspector_analyzer", "analyze_inspector",
+        "Active critical and high Inspector vulnerability findings.",
+    ),
+    "guardduty": AnalyzerEntry(
+        "regional", "guardduty_analyzer", "analyze_guardduty",
+        "A GuardDuty detector is enabled; its high and critical findings.",
+    ),
+    "access-analyzer": AnalyzerEntry(
+        "regional", "access_analyzer_analyzer", "analyze_access_analyzer",
+        "An IAM Access Analyzer exists; its active external-access findings.",
+    ),
+    "config": AnalyzerEntry(
+        "regional", "config_analyzer", "analyze_config",
+        "The Config recorder is on; rules with noncompliant resources.",
+    ),
+    "kms": AnalyzerEntry(
+        "regional", "kms_analyzer", "analyze_kms",
+        "Rotation of enabled customer-managed symmetric keys.",
+    ),
+    "secretsmanager": AnalyzerEntry(
+        "regional", "secrets_analyzer", "analyze_secrets",
+        "Secrets without automatic rotation (metadata only, never values).",
+    ),
+    "network": AnalyzerEntry(
+        "regional", "network_analyzer", "analyze_network",
+        "VPC flow logs, security groups open to the internet, load balancer logging and TLS, "
+        "API Gateway domain TLS.",
+    ),
+    "data": AnalyzerEntry(
+        "regional", "data_analyzer", "analyze_data",
+        "RDS encryption and public access, EFS and ElastiCache encryption at rest.",
+    ),
+    "compute": AnalyzerEntry(
+        "regional", "compute_analyzer", "analyze_compute",
+        "Public EC2 instances, IMDSv1, deprecated Lambda runtimes, secret-looking Lambda "
+        "variables, EKS public endpoint and version support.",
+    ),
+}
 
 
 def error_message(error: BaseException) -> str:

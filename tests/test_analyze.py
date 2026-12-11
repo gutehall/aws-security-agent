@@ -43,13 +43,16 @@ def fake_module(monkeypatch):
     monkeypatch.setitem(sys.modules, module.__name__, module)
 
 
-def test_built_in_catalog_is_empty():
-    assert dict(BUILT_IN_ANALYZERS) == {}
+def test_every_built_in_analyzer_loads():
+    assert BUILT_IN_ANALYZERS
+    for entry in BUILT_IN_ANALYZERS.values():
+        assert callable(entry.load())
+        assert entry.checks
 
 
 def test_empty_catalog_runs_nothing():
     ctx = ScanContext(region="eu-west-1")
-    assert analyze_account(ctx, regions=["eu-west-1", "eu-north-1"]) == []
+    assert analyze_account(ctx, regions=["eu-west-1", "eu-north-1"], catalog={}) == []
     assert ctx.region == "eu-north-1"
 
 
