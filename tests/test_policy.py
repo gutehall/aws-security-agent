@@ -23,7 +23,7 @@ ALLOWED = {
 
 # botocore service name -> IAM service prefix, where they differ. Others use the
 # service model's signing name.
-PREFIX: dict[str, str] = {"s3control": "s3control"}
+PREFIX: dict[str, str] = {"s3control": "s3control", "resourcegroupstaggingapi": "tag"}
 # API operations whose IAM action has another name.
 RENAME = {
     "s3:ListBuckets": "s3:ListAllMyBuckets",

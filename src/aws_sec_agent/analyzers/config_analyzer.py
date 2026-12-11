@@ -51,7 +51,8 @@ def analyze_config() -> list[Finding]:
     for name, count in rules[:TOP_RULES]:
         findings.append(
             Finding(
-                analyzer=NAME, check_id="CFG-003", title="Config rule has noncompliant resources",
+                analyzer=NAME, source="config", check_id="CFG-003",
+                title="Config rule has noncompliant resources",
                 severity="medium", resource_id=name,
                 detail=f"{count}{'+' if count >= 100 else ''} noncompliant resources.",
                 remediation="Open the rule in AWS Config to see the resources and fix them.",

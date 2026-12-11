@@ -33,6 +33,7 @@ def analyze_denied() -> list[Finding]:
 
 @pytest.fixture
 def fake_module(monkeypatch):
+    monkeypatch.setattr("aws_sec_agent.analyze.suppressed_arns", lambda: {})
     import sys
     import types
 

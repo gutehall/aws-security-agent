@@ -14,14 +14,16 @@ pytestmark = pytest.mark.usefixtures("aws_env", "no_analyzers")
 def test_scan_account_returns_an_empty_summary_that_is_not_an_all_clear(monkeypatch):
     stub_sts(monkeypatch)
     steps: list[str] = []
-    result = tools.scan_account(regions=["eu-west-1"], progress=steps.append)
-    assert result["account_id"] == ACCOUNT
+    state = tools.ScanState()
+    result = tools.scan_account(state, regions=["eu-west-1"], progress=steps.append)
+    assert result["accountId"] == ACCOUNT
     assert result["regions"] == ["eu-west-1"]
-    assert result["analyzers_run"] == 0
-    assert result["findings"] == [] and result["findings_total"] == 0
+    assert result["analyzersRun"] == 0
+    assert result["findings"] == [] and result["findingsTotal"] == 0
     assert "not an all-clear" in result["notes"]
-    assert result["llm"] == "LLM: skipped"
-    assert steps and steps[0].startswith("Profile: default credential chain")
+    assert result["llm"] == "LLM: skipped (--no-llm)"
+    assert steps[1].startswith("Profile: default credential chain")
+    assert state.last is not None and state.last.account_id == ACCOUNT
 
 
 @pytest.mark.parametrize(
@@ -36,19 +38,19 @@ def test_scan_account_returns_an_empty_summary_that_is_not_an_all_clear(monkeypa
 )
 def test_scan_account_rejects_bad_arguments(kwargs, message):
     with pytest.raises(tools.ToolError, match=message):
-        tools.scan_account(**kwargs)
+        tools.scan_account(tools.ScanState(), **kwargs)
 
 
 def test_scan_account_reports_sts_errors_as_tool_errors(monkeypatch):
     stub_sts(monkeypatch, error="ExpiredToken")
     with pytest.raises(tools.ToolError, match="sts:GetCallerIdentity failed: ExpiredToken"):
-        tools.scan_account(regions=["eu-west-1"])
+        tools.scan_account(tools.ScanState(), regions=["eu-west-1"])
 
 
 def test_cancel_stops_the_scan(monkeypatch):
     stub_sts(monkeypatch)
     with pytest.raises(tools.ScanCancelled):
-        tools.scan_account(regions=["eu-west-1"], cancelled=lambda: True)
+        tools.scan_account(tools.ScanState(), regions=["eu-west-1"], cancelled=lambda: True)
 
 
 def test_cancel_mid_scan_stops_before_the_next_analyzer(monkeypatch):
@@ -62,6 +64,7 @@ def test_cancel_mid_scan_stops_before_the_next_analyzer(monkeypatch):
     module = types.ModuleType("aws_sec_agent.analyzers.fake_analyzer")
     module.analyze = lambda: ran.append("x") or []  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, module.__name__, module)
+    monkeypatch.setattr(analyze, "suppressed_arns", lambda: {})
     monkeypatch.setattr(analyze, "BUILT_IN_ANALYZERS", {
         "fake": AnalyzerEntry("regional", "fake_analyzer", "analyze"),
     })
@@ -69,13 +72,40 @@ def test_cancel_mid_scan_stops_before_the_next_analyzer(monkeypatch):
     steps: list[str] = []
     with pytest.raises(tools.ScanCancelled):
         tools.scan_account(
-            regions=["eu-west-1", "eu-north-1"], concurrency=1, progress=steps.append,
-            cancelled=lambda: len(steps) >= 2,
+            tools.ScanState(), regions=["eu-west-1", "eu-north-1"], concurrency=1,
+            progress=steps.append, cancelled=lambda: len(steps) >= 3,
         )
-    # The profile line, then the first analyzer start; the second analyzer never starts.
-    assert steps == ["Profile: default credential chain · regions: eu-west-1, eu-north-1",
+    # Waiting, the profile line, then the first analyzer; the second analyzer never starts.
+    assert steps == ["Waiting for any other scan to finish",
+                     "Profile: default credential chain · regions: eu-west-1, eu-north-1",
                      "Analyzer: fake (eu-west-1)"]
     assert ran == ["x"]
+
+
+def test_get_finding_reads_the_last_scan(monkeypatch):
+    from aws_sec_agent.models import AnalyzerResult, Finding, LlmSummary
+    from aws_sec_agent.report import build_report
+
+    state = tools.ScanState()
+    with pytest.raises(tools.ToolError, match="call scan_account first"):
+        tools.get_finding(state, "f_x")
+    found = Finding(analyzer="iam", check_id="SEC-002", title="t", severity="high",
+                    resource_id="arn:u", detail="d")
+    state.last = build_report(
+        account_id=ACCOUNT, profile=None, regions=["eu-west-1"],
+        results=[AnalyzerResult(analyzer="iam", ok=True, findings=[found])], warnings=[],
+        llm=LlmSummary(status="skipped", line="LLM: skipped (--no-llm)"),
+    )
+    full = tools.get_finding(state, found.id)
+    assert full["resourceId"] == "arn:u" and full["detail"] == "d" and full["id"] == found.id
+    with pytest.raises(tools.ToolError, match="No finding f_nope"):
+        tools.get_finding(state, "f_nope")
+
+
+def test_get_analyzer():
+    assert tools.get_analyzer("iam")["scope"] == "global"
+    with pytest.raises(tools.ToolError, match="Known: iam"):
+        tools.get_analyzer("nope")
 
 
 def test_list_analyzers_lists_the_catalog():
@@ -96,5 +126,5 @@ def test_server_lists_its_read_only_tools():
     server = build_server()
     listed = asyncio.run(server.list_tools())
     names = {t.name for t in listed}
-    assert names == {"scan_account", "list_analyzers"}
+    assert names == {"scan_account", "get_finding", "get_analyzer", "list_analyzers"}
     assert all(t.annotations and t.annotations.read_only_hint for t in listed)

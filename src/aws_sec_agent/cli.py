@@ -41,6 +41,9 @@ Options:
 
 Environment:
   LOG_LEVEL               info, warn, error or silent (default: warn)
+  OLLAMA_HOST             Ollama for the model review (default: http://localhost:11434)
+  OLLAMA_MODEL            Model to use (default: the first chat model Ollama has pulled)
+  LLM_TIMEOUT_S           Seconds the whole model review may take (default: 300)
 """
 
 
@@ -259,7 +262,9 @@ def format_summary(data: ReportData, html_path: str, json_path: str | None = Non
     ]
     if not data.analyzers:
         lines.append("No analyzers ran: nothing was checked.")
-    lines.append(data.llm)
+    lines.append(data.llm.line)
+    if data.suppressed:
+        lines.append(f"Suppressed by tag: {len(data.suppressed)}")
     if data.warnings:
         lines.append(f"Warnings: {len(data.warnings)} (listed in the report)")
     lines.append(f"Report: {html_path}")

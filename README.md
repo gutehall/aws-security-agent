@@ -46,11 +46,26 @@ aws-sec-agent --profile prod --no-llm --json report.json
 
 The scan first reads the account id with `sts:GetCallerIdentity`. If that fails (expired SSO session, wrong profile, no credentials), it exits with code 1 and writes no report. A summary goes to stdout: account, analyzers run, findings by severity, and the report paths.
 
-The report is a single HTML file with inline CSS, no scripts and no external loads. It shows the account, profile, regions, findings by severity (critical, high, medium, low, info), and any warnings. An analyzer that fails, for example on a denied call, becomes a warning; the others continue.
+The report is a single HTML file with inline CSS, no scripts and no external loads, so it opens offline and can be attached as is. It has:
+
+- **Summary:** findings by severity, the number of warnings, **Fix first** (the checks with the highest severity and the most resources), and findings by service.
+- **Findings:** one card per finding with resource, region, service, check, detail, the fix, and the model label if any.
+- **Coverage:** every analyzer run per region, whether it succeeded, and why not. An analyzer that fails, for example on a denied call, is also listed under warnings; the others continue.
+- **Suppressed:** findings on resources you tagged to suppress (below).
+
+### JSON
+
+`--json <file>` writes the same result as the HTML, model labels included. Fields are camelCase (`accountId`, `resourceId`, `checkId`, `bySeverity`, `topFixes`). `schemaVersion` changes when a field is renamed, removed or changes meaning. Each finding has an `id` that stays the same across scans for the same check, resource and region, so two runs can be compared. SARIF and ASFF export are not built yet; the JSON holds what they would need.
+
+### Suppressing a finding
+
+Tag a resource with `aws-sec-agent:suppress`, with the reason as the value (`aws ec2 create-tags --resources i-0abc --tags Key=aws-sec-agent:suppress,Value="bastion, reviewed 2026-12"`). Its findings move to the Suppressed section with that reason and are left out of the counts. Tags are read with the Resource Groups Tagging API in each scanned region; it covers most resources and S3 buckets, but not IAM users and roles. A finding is suppressed when its resource is the tagged ARN, or the ARN's last part for the same service and region. If the tags cannot be read (for example `tag:GetResources` is denied), nothing is suppressed and the report lists a warning.
 
 ### Local model review
 
-An optional self-hosted model (Ollama or an OpenAI-compatible server you run) will label findings. It never changes a finding, its severity or the counts. The model review is not built yet, so no model is called. Pass `--no-llm` to turn the review off.
+A self-hosted Ollama can label each finding **confirm**, **false positive** or **unsure**, with a one-line reason. Labels appear in the HTML and the JSON. The model never changes, adds or drops a finding, and never changes a severity or a count; treat a label as a hint.
+
+The review runs when Ollama answers at `OLLAMA_HOST` (default `http://localhost:11434`) and has a model pulled, using `OLLAMA_MODEL` or else the first chat model it lists. Findings are sent only to that host; set `OLLAMA_HOST` to a remote machine only if you trust it with them. Up to 100 findings are labelled, highest severity first; suppressed findings are not sent. If no server answers or a call fails, the scan still succeeds and the report's LLM line says what happened. `LLM_TIMEOUT_S` (default 300) limits the whole review; batches not done by then stay unlabelled. Pass `--no-llm` to turn the review off. Finding text comes from your account: the prompt marks it as data, and only labels for known findings are kept.
 
 ## Analyzers
 
@@ -84,7 +99,7 @@ aws iam create-policy --policy-name aws-sec-agent-read-only \
 
 ## Editors (MCP)
 
-`aws-sec-agent-mcp` is a local stdio MCP server for editors such as Cursor, Kiro, Claude Code and VS Code. Install it with the `mcp` extra, `pip install -e ".[mcp]"`, and point your editor at the `aws-sec-agent-mcp` command. It offers `scan_account` (the same read-only scan, without a report file) and `list_analyzers`. It cannot prompt for an MFA code, so refresh credentials before you use it.
+`aws-sec-agent-mcp` is a local stdio MCP server for editors such as Cursor, Kiro, Claude Code and VS Code. Install it with the `mcp` extra, `pip install -e ".[mcp]"`, and point your editor at the `aws-sec-agent-mcp` command. It offers four read-only tools: `scan_account` (the same scan as the CLI, without a report file; model labels off unless asked), `get_finding` (one finding of the last scan in full), `get_analyzer` and `list_analyzers`. It cannot prompt for an MFA code, so refresh credentials before you use it.
 
 ## Limitations
 

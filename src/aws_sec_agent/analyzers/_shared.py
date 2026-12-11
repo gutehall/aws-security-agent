@@ -43,6 +43,11 @@ def unverified(analyzer: str, check_id: str, resource_id: str, what: str, error:
     )
 
 
+def for_service(service: str, findings: list[Finding]) -> list[Finding]:
+    """The findings with `service` set."""
+    return [f.model_copy(update={"service": service}) for f in findings]
+
+
 def severity_from_label(label: str | None) -> Severity:
     """CRITICAL/HIGH/MEDIUM/LOW/INFORMATIONAL as used by Security Hub and Inspector."""
     value = (label or "").lower()

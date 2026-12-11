@@ -43,3 +43,15 @@ def _no_aws_network(monkeypatch):
 def no_analyzers(monkeypatch):
     """Run the scan pipeline with an empty analyzer catalog."""
     monkeypatch.setattr("aws_sec_agent.analyze.BUILT_IN_ANALYZERS", {})
+
+
+@pytest.fixture(autouse=True)
+def _no_llm_network(monkeypatch):
+    """No test reaches a model server unless it replaces llm._http itself."""
+
+    def refuse(method, url, body, timeout):
+        raise ConnectionRefusedError(f"test tried to reach {url}")
+
+    monkeypatch.setattr("aws_sec_agent.llm._http", refuse)
+    monkeypatch.delenv("OLLAMA_HOST", raising=False)
+    monkeypatch.delenv("OLLAMA_MODEL", raising=False)

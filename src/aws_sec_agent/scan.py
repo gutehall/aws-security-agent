@@ -62,9 +62,9 @@ def caller_account(ctx: Any) -> str:
 def run_pipeline(
     ctx: Any, request: ScanRequest, account_id: str, *, on_step: OnStep | None = None
 ) -> ReportData:
-    """The analyzers, the LLM line, and the report data for one account."""
+    """The analyzers, the optional model labels, and the report data for one account."""
     from aws_sec_agent.analyze import analyze_account
-    from aws_sec_agent.llm import review_line
+    from aws_sec_agent.llm import review
     from aws_sec_agent.report import build_report
 
     regions = list(request.regions)
@@ -75,8 +75,10 @@ def run_pipeline(
     results = analyze_account(
         ctx, regions=regions, concurrency=request.concurrency, on_analyzer=on_analyzer
     )
-    findings = [f for r in results for f in r.findings]
+    labelled, llm = review(
+        [f for r in results for f in r.findings], use_llm=request.use_llm, on_call=on_step
+    )
     return build_report(
         account_id=account_id, profile=request.profile, regions=regions, results=results,
-        warnings=warnings_from(results), llm=review_line(findings, use_llm=request.use_llm),
+        warnings=warnings_from(results), llm=llm, findings=labelled,
     )

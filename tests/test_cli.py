@@ -82,10 +82,10 @@ class TestEmptyScan:
         ])
         assert code == 0
         data = json.loads(js.read_text())
-        assert data["account_id"] == ACCOUNT
+        assert data["accountId"] == ACCOUNT
         assert data["findings"] == [] and data["analyzers"] == []
         assert data["regions"] == ["eu-west-1"]
-        assert data["llm"] == "LLM: skipped"
+        assert data["llm"]["line"] == "LLM: skipped (--no-llm)"
         assert opened == [str(out)]
         assert f"JSON: {js}" in capsys.readouterr().out
 
