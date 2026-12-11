@@ -34,9 +34,10 @@ The contract is in the docstring of `src/aws_sec_agent/analyzers/__init__.py`. R
 ## AWS access rules (enforced by tests)
 
 - Only `aws/context.py` imports boto3 or builds clients. Elsewhere, declare module-level handles with `regional_client("svc")` / `global_client("svc")` from `aws.scan_scope`. Do not pass handles to other functions.
-- Read-only: call only `describe_*`, `get_*`, `list_*`, `batch_get_*`; pass `get_paginator` a string literal. STS is `get_caller_identity` only. Never mention `put_item` or `assume_role`. `tests/test_readonly.py` scans the source statically (helper `tests/aws_calls.py`).
+- Read-only: call only `describe_*`, `get_*`, `list_*`, `batch_get_*`; pass `get_paginator` a string literal. STS is `get_caller_identity` only. Never mention `put_item` or `assume_role`. Reads that return data rather than configuration are banned (`DATA_READS` in `tests/aws_calls.py`: secret values, S3 objects, Lambda code, EC2 passwords and console output). Never create SSM, DynamoDB, SNS or Athena clients; Secrets Manager is metadata only. Never put a secret value in a finding (Lambda env checks report names). `tests/test_readonly.py` scans the source statically (helper `tests/aws_calls.py`).
+- Do not pass client handles to helpers: the static scan only sees calls in the module that binds the handle. Shared helpers without AWS calls live in `analyzers/_shared.py`.
 - Every AWS action called must be in `iam/read-only-policy.json`, and the policy grants nothing else. `tests/test_policy.py` checks both directions.
-- Tests isolate boto3 from `~/.aws` with the `aws_env` fixture in `tests/conftest.py`; `tests/stubs.py` stubs STS.
+- Tests isolate boto3 from `~/.aws` with the `aws_env` fixture, and an autouse fixture fails any request a Stubber did not answer. Analyzer tests use `tests/analyzer_stubs.py` (botocore Stubber, responses validated against the models); pipeline tests use the `no_analyzers` fixture.
 
 ## Releases
 

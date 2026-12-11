@@ -147,7 +147,7 @@ def scan_account(
         "warnings": data.warnings,
         "llm": data.llm,
         "notes": (
-            "No analyzers are registered yet: nothing was checked, so zero findings is not an "
+            "No analyzers ran: nothing was checked, so zero findings is not an "
             "all-clear."
             if not data.analyzers
             else "Zero findings covers only the analyzers and regions that ran; read warnings "

@@ -23,10 +23,13 @@ ALLOWED = {
 
 # botocore service name -> IAM service prefix, where they differ. Others use the
 # service model's signing name.
-PREFIX: dict[str, str] = {}
+PREFIX: dict[str, str] = {"s3control": "s3control"}
 # API operations whose IAM action has another name.
 RENAME = {
     "s3:ListBuckets": "s3:ListAllMyBuckets",
+    "s3:GetBucketEncryption": "s3:GetEncryptionConfiguration",
+    "s3:GetPublicAccessBlock": "s3:GetBucketPublicAccessBlock",
+    "s3control:GetPublicAccessBlock": "s3:GetAccountPublicAccessBlock",
 }
 # Allowed although no call maps to them, each for a stated reason.
 EXTRA: dict[str, str] = {}
@@ -63,8 +66,25 @@ def test_allows_nothing_the_scan_does_not_call_apart_from_the_extras(called):
     assert sorted(ALLOWED - called - EXTRA.keys()) == []
 
 
-def test_allows_the_account_id_read():
-    assert "sts:GetCallerIdentity" in ALLOWED
+def test_allows_the_reads_the_analyzers_need():
+    for action in (
+        "sts:GetCallerIdentity",
+        "securityhub:GetFindings",
+        "inspector2:ListFindings",
+        "guardduty:GetFindings",
+        "access-analyzer:ListFindings",
+        "config:DescribeComplianceByConfigRule",
+        "iam:GetAccountAuthorizationDetails",
+        "s3:GetAccountPublicAccessBlock",
+        "s3:GetBucketPublicAccessBlock",
+        "secretsmanager:ListSecrets",
+    ):
+        assert action in ALLOWED, action
+
+
+def test_never_allows_secret_values_or_object_reads():
+    for action in ("secretsmanager:GetSecretValue", "s3:GetObject", "lambda:GetFunction"):
+        assert action not in ALLOWED
 
 
 def test_allows_reads_only_and_nothing_from_athena():
@@ -78,3 +98,7 @@ def test_maps_calls_to_iam_actions():
     assert iam_action("sts", "get_caller_identity") == "sts:GetCallerIdentity"
     assert iam_action("s3", "list_buckets") == "s3:ListAllMyBuckets"
     assert iam_action("iam", "get_account_summary") == "iam:GetAccountSummary"
+    assert iam_action("s3", "get_public_access_block") == "s3:GetBucketPublicAccessBlock"
+    assert iam_action("s3control", "get_public_access_block") == "s3:GetAccountPublicAccessBlock"
+    assert iam_action("accessanalyzer", "list_findings") == "access-analyzer:ListFindings"
+    assert iam_action("elbv2", "describe_ssl_policies") == "elasticloadbalancing:DescribeSSLPolicies"

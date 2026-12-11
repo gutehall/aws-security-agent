@@ -1,0 +1,100 @@
+"""IAM hygiene (StackWise SEC-001..004, SEC-011, SEC-012): inline policies, console users
+without MFA, roles without a permissions boundary. Global: runs once per scan."""
+
+from __future__ import annotations
+
+from botocore.exceptions import ClientError
+
+from aws_sec_agent.analyzers._shared import error_code, unverified
+from aws_sec_agent.aws.scan_scope import global_client
+from aws_sec_agent.models import Finding
+
+iam = global_client("iam")
+
+NAME = "iam"
+# Roles AWS creates and manages; their policies are not the account's to change.
+SERVICE_ROLE_PATHS = ("/aws-service-role/", "/aws-reserved/")
+
+
+def analyze_iam() -> list[Finding]:
+    findings: list[Finding] = []
+    pages = iam.get_paginator("get_account_authorization_details").paginate(
+        Filter=["User", "Role"]
+    )
+    for page in pages:
+        for role in page.get("RoleDetailList", []):
+            if not role.get("Path", "/").startswith(SERVICE_ROLE_PATHS):
+                findings.extend(_role(role))
+        for user in page.get("UserDetailList", []):
+            findings.extend(_user_policies(user))
+            name = user["UserName"]
+            try:
+                findings.extend(_user_mfa(name, user.get("Arn", name)))
+            except ClientError as error:
+                if error_code(error) in ("AccessDenied", "AccessDeniedException"):
+                    raise
+                findings.append(
+                    unverified(NAME, "SEC-012", user.get("Arn", name), "the user's MFA", str(error))
+                )
+    return findings
+
+
+def _role(role: dict) -> list[Finding]:
+    arn = role.get("Arn", role.get("RoleName", ""))
+    out = []
+    inline = [p.get("PolicyName", "") for p in role.get("RolePolicyList") or []]
+    if inline:
+        out.append(
+            Finding(
+                analyzer=NAME, check_id="SEC-001", title="IAM role has inline policies",
+                severity="medium", resource_id=arn, detail=f"Inline: {', '.join(inline)}",
+                remediation="Prefer managed policies over inline policies for audit and reuse.",
+            )
+        )
+    if not role.get("PermissionsBoundary"):
+        out.append(
+            Finding(
+                analyzer=NAME, check_id="SEC-004", title="IAM role has no permissions boundary",
+                severity="low", resource_id=arn,
+                remediation="Use a permissions boundary to cap what the role can be granted.",
+            )
+        )
+    return out
+
+
+def _user_policies(user: dict) -> list[Finding]:
+    inline = [p.get("PolicyName", "") for p in user.get("UserPolicyList") or []]
+    if not inline:
+        return []
+    return [
+        Finding(
+            analyzer=NAME, check_id="SEC-003", title="IAM user has inline policies",
+            severity="medium", resource_id=user.get("Arn", user.get("UserName", "")),
+            detail=f"Inline: {', '.join(inline)}",
+            remediation="Prefer managed policies, attached through groups.",
+        )
+    ]
+
+
+def _user_mfa(name: str, arn: str) -> list[Finding]:
+    """SEC-002 for users who can sign in to the console; API-only users need no MFA device."""
+    try:
+        iam.get_login_profile(UserName=name)
+    except ClientError as error:
+        if error_code(error) == "NoSuchEntity":
+            return []
+        raise
+    devices = [
+        d for page in iam.get_paginator("list_mfa_devices").paginate(UserName=name)
+        for d in page.get("MFADevices", [])
+    ]
+    if devices:
+        return []
+    return [
+        Finding(
+            analyzer=NAME, check_id="SEC-002", title="IAM console user has no MFA",
+            severity="high", resource_id=arn,
+            detail="The user has a console password and no MFA device.",
+            remediation="Enable MFA for the user, or remove the console password.",
+        )
+    ]

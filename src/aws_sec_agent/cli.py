@@ -258,7 +258,7 @@ def format_summary(data: ReportData, html_path: str, json_path: str | None = Non
         f"Findings: {len(data.findings)}{f' ({counts})' if counts else ''}",
     ]
     if not data.analyzers:
-        lines.append("No analyzers are registered yet: nothing was checked.")
+        lines.append("No analyzers ran: nothing was checked.")
     lines.append(data.llm)
     if data.warnings:
         lines.append(f"Warnings: {len(data.warnings)} (listed in the report)")

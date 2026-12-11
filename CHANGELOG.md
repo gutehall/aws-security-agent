@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Analyzers: `iam` and `s3` (global); `securityhub`, `inspector2`, `guardduty`, `access-analyzer`, `config`, `kms`, `secretsmanager`, `network`, `data` and `compute` (regional). They cover the security-adjacent StackWise rules; `docs/stackwise-parity.md` lists what is covered and why the rest is not.
+- `iam/read-only-policy.json` now lists every action the analyzers call, and still nothing else.
+
+### Changed
+- The read-only tests reject reads that return data instead of configuration (`secretsmanager:GetSecretValue`, `s3:GetObject`, `lambda:GetFunction`, `ec2:GetPasswordData`, ...). Secrets Manager is allowed for metadata (`ListSecrets`).
+
 ## v0.1.0
 
 ### Added

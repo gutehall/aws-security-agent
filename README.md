@@ -6,7 +6,7 @@ A local command-line tool that scans one AWS account and writes a self-contained
 - **Read-only:** calls only Describe, Get, List and BatchGet APIs, and never changes your account.
 - **Open source:** MIT licensed.
 
-> **Status: v0.1.0 is the skeleton.** The scan pipeline, report, IAM policy and MCP server work, but no analyzer is registered yet. A scan reads your account id and writes a report with zero findings that says nothing was checked. Zero findings is not an all-clear.
+> **Zero findings is not an all-clear.** A finding is only as good as the analyzers and regions that ran. Read the warnings: an analyzer that was denied access checked nothing.
 
 ## Install
 
@@ -50,11 +50,32 @@ The report is a single HTML file with inline CSS, no scripts and no external loa
 
 ### Local model review
 
-An optional self-hosted model (Ollama or an OpenAI-compatible server you run) will label findings. It never changes a finding, its severity or the counts. With no analyzers there is nothing to review, so no model is called yet. Pass `--no-llm` to turn the review off.
+An optional self-hosted model (Ollama or an OpenAI-compatible server you run) will label findings. It never changes a finding, its severity or the counts. The model review is not built yet, so no model is called. Pass `--no-llm` to turn the review off.
+
+## Analyzers
+
+Global analyzers run once per scan; regional ones run once per region in `--regions`. Each check has an id in the report (`SEC-002`, `NET-003`, ...). Ids taken over from StackWise keep their numbers; [docs/stackwise-parity.md](docs/stackwise-parity.md) lists which StackWise rules are covered and why the others are not.
+
+| Analyzer | Scope | Checks |
+| --- | --- | --- |
+| `iam` | global | Inline policies on roles and users, console users without MFA, roles without a permissions boundary. AWS service roles are skipped. |
+| `s3` | global | Account and bucket Block Public Access, bucket default encryption. |
+| `securityhub` | regional | Active, failed Security Hub findings (critical, high, medium); Security Hub not enabled. |
+| `inspector2` | regional | Active critical and high Inspector findings (EC2, ECR images, Lambda). |
+| `guardduty` | regional | No detector or a disabled detector (high); GuardDuty findings of severity 7 or more. |
+| `access-analyzer` | regional | No account or organization analyzer; active external-access findings with principal and resource. |
+| `config` | regional | No recorder or a stopped one; the 20 rules with the most noncompliant resources; the rest are named in one row. |
+| `kms` | regional | Automatic rotation off on enabled customer-managed symmetric keys. |
+| `secretsmanager` | regional | Secrets without automatic rotation. Reads metadata only, never secret values. |
+| `network` | regional | VPCs without a VPC-level flow log, security groups open to `0.0.0.0/0` or `::/0` (all traffic, and sensitive ports such as SSH, RDP and databases, are high), load balancer access logs, internet-facing load balancers without TLS, TLS policies older than 1.2, API Gateway domains on TLS 1.0. |
+| `data` | regional | RDS instances and clusters not encrypted or publicly accessible, EFS and ElastiCache not encrypted at rest. |
+| `compute` | regional | EC2 instances with a public IP or IMDSv1, launch templates allowing IMDSv1, deprecated Lambda runtimes, Lambda environment variable names that look like secrets (names only, never values), public EKS endpoints, EKS versions past standard support. |
+
+Security Hub, Inspector and GuardDuty can return many findings: each analyzer lists at most 500 per region and adds a row saying it stopped.
 
 ## Permissions
 
-Attach [`iam/read-only-policy.json`](iam/read-only-policy.json) to the role or user behind your profile. It lists every action the scan calls, and nothing else; today that is `sts:GetCallerIdentity`. Tests fail if the code and the policy disagree, or if the source calls anything but `describe_*`, `get_*`, `list_*` or `batch_get_*`.
+Attach [`iam/read-only-policy.json`](iam/read-only-policy.json) to the role or user behind your profile. It lists every action the scan calls, and nothing else. Tests fail if the code and the policy disagree, if the source calls anything but `describe_*`, `get_*`, `list_*` or `batch_get_*`, or if it calls a read that returns data instead of configuration (`secretsmanager:GetSecretValue`, `s3:GetObject`, `lambda:GetFunction`, ...). A denied call turns that analyzer into a warning; the others continue.
 
 ```bash
 aws iam create-policy --policy-name aws-sec-agent-read-only \
@@ -68,7 +89,7 @@ aws iam create-policy --policy-name aws-sec-agent-read-only \
 ## Limitations
 
 - **One account per run.** The tool never assumes a role on its own. Run it once per account profile.
-- **No analyzers yet.** See the status note above.
+- **Managed services must be on to report.** Security Hub, Inspector, GuardDuty, Access Analyzer and Config findings come from those services. Where Security Hub, GuardDuty, Access Analyzer or Config is off, the report has a finding saying so; where Inspector is off, its analyzer fails and shows as a warning.
 - **Findings, not remediation.** You decide what to change; the tool never changes anything.
 
 ## More

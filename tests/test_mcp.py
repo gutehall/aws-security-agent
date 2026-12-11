@@ -8,7 +8,7 @@ from stubs import ACCOUNT, stub_sts
 from aws_sec_agent.mcp import tools
 from aws_sec_agent.mcp.server import INSTRUCTIONS
 
-pytestmark = pytest.mark.usefixtures("aws_env")
+pytestmark = pytest.mark.usefixtures("aws_env", "no_analyzers")
 
 
 def test_scan_account_returns_an_empty_summary_that_is_not_an_all_clear(monkeypatch):
@@ -78,8 +78,11 @@ def test_cancel_mid_scan_stops_before_the_next_analyzer(monkeypatch):
     assert ran == ["x"]
 
 
-def test_list_analyzers_is_empty():
-    assert tools.list_analyzers() == {"analyzers": []}
+def test_list_analyzers_lists_the_catalog():
+    listed = tools.list_analyzers()["analyzers"]
+    assert {a["id"] for a in listed} >= {"iam", "securityhub", "guardduty", "network"}
+    assert {a["scope"] for a in listed} == {"global", "regional"}
+    assert all(a["checks"] for a in listed)
 
 
 def test_instructions_warn_that_zero_is_not_clean():

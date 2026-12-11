@@ -11,10 +11,11 @@ def scanned():
     return scan_package()
 
 
-def test_empty_scan_calls_only_sts_get_caller_identity(scanned):
+def test_finds_the_analyzers(scanned):
     calls, _ = scanned
-    assert {(c.path, c.service, c.method) for c in calls} == {
-        ("scan.py", "sts", "get_caller_identity")
+    assert any(call.path.startswith("analyzers/") for call in calls)
+    assert {call.service for call in calls} >= {
+        "sts", "iam", "s3", "securityhub", "inspector2", "guardduty", "accessanalyzer", "ec2"
     }
 
 
@@ -34,10 +35,25 @@ def test_uses_sts_for_get_caller_identity_only(scanned):
     assert {c.method for c in calls if c.service == "sts"} == {"get_caller_identity"}
 
 
-def test_never_uses_ssm_secrets_manager_dynamodb_sns_or_athena(scanned):
+def test_never_uses_ssm_dynamodb_sns_or_athena(scanned):
     calls, _ = scanned
-    forbidden = {"ssm", "secretsmanager", "dynamodb", "sns", "athena"}
+    forbidden = {"ssm", "dynamodb", "sns", "athena"}
     assert [c for c in calls if c.service in forbidden] == []
+
+
+def test_secrets_manager_is_metadata_only(scanned):
+    calls, _ = scanned
+    assert {c.method for c in calls if c.service == "secretsmanager"} <= {"list_secrets"}
+
+
+@pytest.mark.parametrize(
+    ("service", "method"),
+    [("secretsmanager", "get_secret_value"), ("s3", "get_object"), ("lambda", "get_function"),
+     ("ec2", "get_password_data")],
+)
+def test_rejects_data_reads(service, method):
+    source = f'c = regional_client("{service}")\nc.{method}()\n'
+    assert _messages(source) == [f"calls {service}.{method}, which reads data, not configuration"]
 
 
 def _messages(source: str) -> list[str]:
