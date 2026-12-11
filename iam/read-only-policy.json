@@ -19,6 +19,15 @@
       "Resource": "*"
     },
     {
+      "Sid": "ReadCloudTrail",
+      "Effect": "Allow",
+      "Action": [
+        "cloudtrail:DescribeTrails",
+        "cloudtrail:GetTrailStatus"
+      ],
+      "Resource": "*"
+    },
+    {
       "Sid": "ReadConfig",
       "Effect": "Allow",
       "Action": [
@@ -33,11 +42,25 @@
       "Effect": "Allow",
       "Action": [
         "ec2:DescribeFlowLogs",
+        "ec2:DescribeImages",
         "ec2:DescribeInstances",
         "ec2:DescribeLaunchTemplateVersions",
         "ec2:DescribeLaunchTemplates",
         "ec2:DescribeSecurityGroups",
-        "ec2:DescribeVpcs"
+        "ec2:DescribeSnapshots",
+        "ec2:DescribeVolumes",
+        "ec2:DescribeVpcs",
+        "ec2:GetEbsEncryptionByDefault"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadEcr",
+      "Effect": "Allow",
+      "Action": [
+        "ecr:DescribeRepositories",
+        "ecr:GetRegistryScanningConfiguration",
+        "ecr:GetRepositoryPolicy"
       ],
       "Resource": "*"
     },
@@ -94,9 +117,14 @@
       "Sid": "ReadIam",
       "Effect": "Allow",
       "Action": [
+        "iam:GetAccessKeyLastUsed",
         "iam:GetAccountAuthorizationDetails",
+        "iam:GetAccountPasswordPolicy",
+        "iam:GetAccountSummary",
         "iam:GetLoginProfile",
-        "iam:ListMFADevices"
+        "iam:ListAccessKeys",
+        "iam:ListMFADevices",
+        "iam:ListUsers"
       ],
       "Resource": "*"
     },
@@ -122,6 +150,7 @@
       "Sid": "ReadLambda",
       "Effect": "Allow",
       "Action": [
+        "lambda:GetPolicy",
         "lambda:ListFunctions"
       ],
       "Resource": "*"
@@ -130,8 +159,12 @@
       "Sid": "ReadRds",
       "Effect": "Allow",
       "Action": [
+        "rds:DescribeDBClusterSnapshotAttributes",
+        "rds:DescribeDBClusterSnapshots",
         "rds:DescribeDBClusters",
-        "rds:DescribeDBInstances"
+        "rds:DescribeDBInstances",
+        "rds:DescribeDBSnapshotAttributes",
+        "rds:DescribeDBSnapshots"
       ],
       "Resource": "*"
     },
@@ -159,6 +192,15 @@
       "Effect": "Allow",
       "Action": [
         "securityhub:GetFindings"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadSqs",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:GetQueueAttributes",
+        "sqs:ListQueues"
       ],
       "Resource": "*"
     },

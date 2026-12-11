@@ -60,6 +60,11 @@ BUILT_IN_ANALYZERS: Mapping[str, AnalyzerEntry] = {
         "global", "s3_analyzer", "analyze_s3",
         "Account and bucket Block Public Access, bucket default encryption.",
     ),
+    "account": AnalyzerEntry(
+        "global", "account_analyzer", "analyze_account",
+        "Root MFA and access keys, password policy, unused and old access keys, "
+        "customer-managed full-admin policies.",
+    ),
     "securityhub": AnalyzerEntry(
         "regional", "securityhub_analyzer", "analyze_securityhub",
         "Active failed Security Hub findings (critical, high, medium); Hub enabled.",
@@ -75,6 +80,10 @@ BUILT_IN_ANALYZERS: Mapping[str, AnalyzerEntry] = {
     "access-analyzer": AnalyzerEntry(
         "regional", "access_analyzer_analyzer", "analyze_access_analyzer",
         "An IAM Access Analyzer exists; its active external-access findings.",
+    ),
+    "cloudtrail": AnalyzerEntry(
+        "regional", "cloudtrail_analyzer", "analyze_cloudtrail",
+        "A trail logs the region; log file validation and KMS encryption of trails homed here.",
     ),
     "config": AnalyzerEntry(
         "regional", "config_analyzer", "analyze_config",
@@ -97,10 +106,22 @@ BUILT_IN_ANALYZERS: Mapping[str, AnalyzerEntry] = {
         "regional", "data_analyzer", "analyze_data",
         "RDS encryption and public access, EFS and ElastiCache encryption at rest.",
     ),
+    "ebs": AnalyzerEntry(
+        "regional", "ebs_analyzer", "analyze_ebs",
+        "EBS encryption by default; unencrypted volumes.",
+    ),
+    "public-resources": AnalyzerEntry(
+        "regional", "public_resources_analyzer", "analyze_public_resources",
+        "Public EBS snapshots, RDS snapshots and AMIs; SQS and Lambda policies open to anyone.",
+    ),
     "compute": AnalyzerEntry(
         "regional", "compute_analyzer", "analyze_compute",
         "Public EC2 instances, IMDSv1, deprecated Lambda runtimes, secret-looking Lambda "
         "variables, EKS public endpoint and version support.",
+    ),
+    "ecr": AnalyzerEntry(
+        "regional", "ecr_analyzer", "analyze_ecr",
+        "Image scanning on push, tag immutability, repository policies open to anyone.",
     ),
 }
 

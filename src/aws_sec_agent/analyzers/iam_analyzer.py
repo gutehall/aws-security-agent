@@ -1,11 +1,13 @@
-"""IAM hygiene (StackWise SEC-001..004, SEC-011, SEC-012): inline policies, console users
-without MFA, roles without a permissions boundary. Global: runs once per scan."""
+"""IAM hygiene (StackWise SEC-001..004, SEC-011, SEC-012, plus SEC-020 and SEC-021): inline
+policies, console users without MFA, roles without a permissions boundary, inline policies
+that grant full admin, and users with managed policies attached directly. Global: runs once
+per scan."""
 
 from __future__ import annotations
 
 from botocore.exceptions import ClientError
 
-from aws_sec_agent.analyzers._shared import error_code, unverified
+from aws_sec_agent.analyzers._shared import error_code, grants_full_admin, unverified
 from aws_sec_agent.aws.scan_scope import global_client
 from aws_sec_agent.models import Finding
 
@@ -39,9 +41,24 @@ def analyze_iam() -> list[Finding]:
     return findings
 
 
+def _admin(arn: str, kind: str, inline: list[dict]) -> list[Finding]:
+    """SEC-020 for inline policies that allow every action on every resource."""
+    names = [p.get("PolicyName", "") for p in inline if grants_full_admin(p.get("PolicyDocument"))]
+    if not names:
+        return []
+    return [
+        Finding(
+            analyzer=NAME, check_id="SEC-020", title=f"IAM {kind} has a full-admin inline policy",
+            severity="high", resource_id=arn,
+            detail=f"Allows * on *: {', '.join(names)}",
+            remediation="Grant only the actions and resources the principal needs.",
+        )
+    ]
+
+
 def _role(role: dict) -> list[Finding]:
     arn = role.get("Arn", role.get("RoleName", ""))
-    out = []
+    out = _admin(arn, "role", role.get("RolePolicyList") or [])
     inline = [p.get("PolicyName", "") for p in role.get("RolePolicyList") or []]
     if inline:
         out.append(
@@ -63,10 +80,23 @@ def _role(role: dict) -> list[Finding]:
 
 
 def _user_policies(user: dict) -> list[Finding]:
+    arn = user.get("Arn", user.get("UserName", ""))
+    out = _admin(arn, "user", user.get("UserPolicyList") or [])
+    attached = [p.get("PolicyName", "") for p in user.get("AttachedManagedPolicies") or []]
+    if attached:
+        out.append(
+            Finding(
+                analyzer=NAME, check_id="SEC-021",
+                title="IAM user has managed policies attached directly", severity="low",
+                resource_id=arn, detail=f"Attached: {', '.join(attached)}",
+                remediation="Attach policies to groups or roles, not to individual users.",
+            )
+        )
     inline = [p.get("PolicyName", "") for p in user.get("UserPolicyList") or []]
     if not inline:
-        return []
+        return out
     return [
+        *out,
         Finding(
             analyzer=NAME, check_id="SEC-003", title="IAM user has inline policies",
             severity="medium", resource_id=user.get("Arn", user.get("UserName", "")),

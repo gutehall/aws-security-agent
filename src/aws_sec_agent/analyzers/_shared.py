@@ -3,6 +3,9 @@ them, so the read-only scan in tests/aws_calls.py sees every call."""
 
 from __future__ import annotations
 
+import json
+from urllib.parse import unquote
+
 from aws_sec_agent.models import Finding, Severity
 
 # Findings one analyzer lists per region before it stops and says how many it left out.
@@ -54,3 +57,78 @@ def severity_from_label(label: str | None) -> Severity:
     if value in ("critical", "high", "medium", "low"):
         return value  # type: ignore[return-value]
     return "info"
+
+
+# Condition keys that tie a wildcard principal to a known account, organization, source or
+# network. A statement with one of them is not open to everyone, unless the value is itself a
+# wildcard (`*`, `0.0.0.0/0`).
+_OPEN_VALUES = frozenset({"*", "0.0.0.0/0", "::/0"})
+_SCOPING_KEYS = frozenset({
+    "aws:sourcearn", "aws:sourceaccount", "aws:sourceowner", "aws:principalorgid",
+    "aws:principalorgpaths", "aws:principalaccount", "aws:principalarn", "aws:sourcevpc",
+    "aws:sourcevpce", "aws:sourceip", "aws:userid", "aws:resourceorgid",
+})
+
+
+def policy_document(raw: object) -> dict:
+    """A policy as a dict: boto3 decodes most IAM documents, other services return JSON text,
+    and some IAM shapes stay URL-encoded."""
+    if isinstance(raw, dict):
+        return raw
+    if not isinstance(raw, str) or not raw.strip():
+        return {}
+    text = raw if raw.lstrip().startswith("{") else unquote(raw)
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _statements(document: dict) -> list[dict]:
+    statements = document.get("Statement", [])
+    if isinstance(statements, dict):
+        statements = [statements]
+    return [s for s in statements if isinstance(s, dict) and s.get("Effect") == "Allow"]
+
+
+def _as_list(value: object) -> list:
+    return value if isinstance(value, list) else [value]
+
+
+def public_actions(raw: object) -> list[str]:
+    """Actions a resource policy allows to anyone: Principal "*" (or AWS "*") with no condition
+    that scopes the caller. Empty when the policy is not public."""
+    actions: list[str] = []
+    for statement in _statements(policy_document(raw)):
+        principal = statement.get("Principal")
+        if isinstance(principal, dict):
+            principal = principal.get("AWS")
+        # Allow with NotPrincipal grants everyone except the named principals.
+        if "*" not in _as_list(principal) and "NotPrincipal" not in statement:
+            continue
+        if _scoped(statement.get("Condition") or {}):
+            continue
+        actions += [str(a) for a in _as_list(statement.get("Action", "*"))]
+    return sorted(set(actions))
+
+
+def _scoped(condition: dict) -> bool:
+    for operator in condition.values():
+        if not isinstance(operator, dict):
+            continue
+        for key, value in operator.items():
+            values = {str(v) for v in _as_list(value)}
+            if key.lower() in _SCOPING_KEYS and not values & _OPEN_VALUES:
+                return True
+    return False
+
+
+def grants_full_admin(raw: object) -> bool:
+    """True when an identity policy allows every action on every resource, unconditioned."""
+    return any(
+        {str(a) for a in _as_list(s.get("Action"))} & {"*", "*:*"}
+        and "*" in _as_list(s.get("Resource"))
+        and not s.get("Condition")
+        for s in _statements(policy_document(raw))
+    )

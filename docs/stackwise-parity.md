@@ -20,6 +20,22 @@ aws-sec-agent replaces StackWise for security scanning. This list maps each secu
 | SEC-012 IAM user could not be verified | Covered | `iam` SEC-012 (info) when the MFA check for a user fails. |
 | SEC-013 KMS rotation could not be verified | Covered | `kms` SEC-013 (info), e.g. when a key policy denies the profile. |
 | SEC-014 | Not in StackWise | StackWise defines no SEC-014. |
+| SEC-015 | New | `account`: root user has no MFA (critical). |
+| SEC-016 | New | `account`: root user has access keys (critical). |
+| SEC-017 | New | `account`: no password policy (medium), or one below CIS length and reuse (low). |
+| SEC-018 | New | `account`: active access key unused for 90 days. |
+| SEC-019 | New | `account`: active access key older than 90 days. |
+| SEC-020 | New | `iam`: inline policy allows `*` on `*`. |
+| SEC-021 | New | `iam`: managed policy attached directly to a user. |
+| SEC-022 | New | `account`: attached customer-managed policy allows `*` on `*`. |
+
+## Logging
+
+| StackWise | Status | aws-sec-agent |
+| --- | --- | --- |
+| LOG-001 | New | `cloudtrail`: no trail logs the region. |
+| LOG-002 | New | `cloudtrail`: log file validation off. |
+| LOG-003 | New | `cloudtrail`: trail not encrypted with KMS. |
 
 ## Network (network.yaml)
 
@@ -64,6 +80,12 @@ aws-sec-agent replaces StackWise for security scanning. This list maps each secu
 | DAT-018 ElastiCache replication group not encrypted | Covered | `data` DAT-018 |
 | DAT-019 S3 could not be verified | Covered | `s3` DAT-019 (info) per failed bucket check. |
 | DAT-020 | New | `s3` DAT-020: account-level Block Public Access is not fully on. |
+| DAT-021 | New | `ebs`: encryption by default off in the region. |
+| DAT-022 | New | `ebs`: volume not encrypted. |
+| DAT-023 | New | `public-resources`: EBS snapshot is public. |
+| DAT-024 | New | `public-resources`: RDS or Aurora snapshot is public. |
+| DAT-025 | New | `public-resources`: AMI is public. |
+| DAT-026 | New | `public-resources`: SQS queue policy allows anyone. |
 
 ## Compute (compute.yaml)
 
@@ -78,3 +100,7 @@ aws-sec-agent replaces StackWise for security scanning. This list maps each secu
 | CMP-017 EKS deprecated version | Covered | `compute` CMP-017, from `eks:DescribeClusterVersions` (standard support) instead of a fixed version. |
 | CMP-019 Launch template allows IMDSv1 | Covered | `compute` CMP-019, default version. |
 | CMP-020 | New | `compute` CMP-020: Lambda environment variable names that look like secrets. Values are never put in the report. |
+| CMP-021 | New | `public-resources`: Lambda function policy allows anyone. |
+| CMP-022 | New | `ecr`: repository does not scan images on push. |
+| CMP-023 | New | `ecr`: image tags are mutable. |
+| CMP-024 | New | `ecr`: repository policy allows anyone. |
