@@ -13,6 +13,7 @@
 - Suppression: resources tagged `aws-sec-agent:suppress` keep their findings in a separate section, out of the counts. Adds `tag:GetResources` to the IAM policy.
 - Local model labels: Ollama labels findings confirm, false positive or unsure. `--no-llm` skips it; an unreachable model leaves the findings as they are.
 - MCP: `get_finding` and `get_analyzer`, next to `scan_account` and `list_analyzers`.
+- New analyzers: `account` (root MFA and keys, password policy, stale access keys, full-admin managed policies), `cloudtrail`, `ebs`, `ecr`, and `public-resources` (public snapshots and AMIs, SQS and Lambda policies open to anyone). `iam` also flags full-admin inline policies and policies attached directly to users. The IAM policy gains the reads they need, all describe, get or list.
 
 ### Changed
 - The read-only tests reject reads that return data instead of configuration (`secretsmanager:GetSecretValue`, `s3:GetObject`, `lambda:GetFunction`, `ec2:GetPasswordData`, ...). Secrets Manager is allowed for metadata (`ListSecrets`).

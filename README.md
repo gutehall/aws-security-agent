@@ -73,8 +73,10 @@ Global analyzers run once per scan; regional ones run once per region in `--regi
 
 | Analyzer | Scope | Checks |
 | --- | --- | --- |
-| `iam` | global | Inline policies on roles and users, console users without MFA, roles without a permissions boundary. AWS service roles are skipped. |
+| `iam` | global | Inline policies on roles and users, inline policies that allow `*` on `*`, managed policies attached directly to users, console users without MFA, roles without a permissions boundary. AWS service roles are skipped. |
 | `s3` | global | Account and bucket Block Public Access, bucket default encryption. |
+| `account` | global | Root user without MFA or with access keys (critical), no or weak password policy (CIS: 14 characters, 24 reused), active access keys unused for 90 days or older than 90 days, attached customer-managed policies that allow `*` on `*`. Recent root sign-ins are not checked: that needs the credential report, which only a write can create. |
+| `cloudtrail` | regional | No trail logging the region (a multi-region or organization trail counts); log file validation off and no KMS encryption on trails homed in the region. |
 | `securityhub` | regional | Active, failed Security Hub findings (critical, high, medium); Security Hub not enabled. |
 | `inspector2` | regional | Active critical and high Inspector findings (EC2, ECR images, Lambda). |
 | `guardduty` | regional | No detector or a disabled detector (high); GuardDuty findings of severity 7 or more. |
@@ -84,7 +86,10 @@ Global analyzers run once per scan; regional ones run once per region in `--regi
 | `secretsmanager` | regional | Secrets without automatic rotation. Reads metadata only, never secret values. |
 | `network` | regional | VPCs without a VPC-level flow log, security groups open to `0.0.0.0/0` or `::/0` (all traffic, and sensitive ports such as SSH, RDP and databases, are high), load balancer access logs, internet-facing load balancers without TLS, TLS policies older than 1.2, API Gateway domains on TLS 1.0. |
 | `data` | regional | RDS instances and clusters not encrypted or publicly accessible, EFS and ElastiCache not encrypted at rest. |
+| `ebs` | regional | EBS encryption by default off; unencrypted volumes. |
+| `public-resources` | regional | EBS snapshots, RDS and Aurora snapshots and AMIs shared with everyone; SQS queue and Lambda function policies that allow anyone (`Principal: "*"`, or `NotPrincipal`, without a condition on source account, ARN, organization, VPC or IP; a condition whose value is `*` or `0.0.0.0/0` does not count). |
 | `compute` | regional | EC2 instances with a public IP or IMDSv1, launch templates allowing IMDSv1, deprecated Lambda runtimes, Lambda environment variable names that look like secrets (names only, never values), public EKS endpoints, EKS versions past standard support. |
+| `ecr` | regional | Repositories no scan covers (a registry scan-on-push or continuous rule whose filter matches, or the repository's scan on push under basic scanning), mutable image tags, repository policies that allow anyone. |
 
 Security Hub, Inspector and GuardDuty can return many findings: each analyzer lists at most 500 per region and adds a row saying it stopped.
 
