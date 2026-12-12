@@ -111,7 +111,7 @@ aws iam create-policy --policy-name aws-sec-agent-read-only \
 ## More
 
 - [docs/product.md](docs/product.md): what this tool is for, and what it leaves to its sibling tools.
-- [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md).
+- [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md) (report security issues privately).
 
 ## License
 
