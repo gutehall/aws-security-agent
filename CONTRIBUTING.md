@@ -36,7 +36,7 @@ Releases come from `main` as a `vX.Y.Z` tag. Not every merge needs one.
 
 - **Bump rules:** major for a CLI flag or report schema change (HTML or `--json`), minor for a new analyzer, patch for fixes only. If a release mixes these, the largest bump wins.
 - **One number everywhere:** the version is set only in `__version__` in `src/aws_sec_agent/__init__.py`.
-- **Cutting a release:** in one pull request, set `__version__`, add a `## vX.Y.Z` section at the top of `CHANGELOG.md`, and update the `@vX.Y.Z` pin in `README.md`. Merge it to `main`, then tag the merged `main` by hand and push the tag:
+- **Cutting a release:** in one pull request, set `__version__`, add a `## vX.Y.Z` section at the top of `CHANGELOG.md`, and update the `==X.Y.Z` and `@vX.Y.Z` pins in `README.md`. Merge it to `main`, then tag the merged `main` by hand and push the tag:
 
   ```sh
   git switch main && git pull --ff-only
