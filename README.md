@@ -10,17 +10,13 @@ A local command-line tool that scans one AWS account and writes a self-contained
 
 ## Install
 
-Needs Python 3.11 or newer. The package is not on PyPI yet; install it from the repository:
+Needs Python 3.11 or newer. Releases are on [GitHub](https://github.com/gutehall/aws-security-agent/releases/latest) and [PyPI](https://pypi.org/project/aws-sec-agent/).
 
 ```bash
-git clone https://github.com/gutehall/aws-security-agent.git
-cd aws-security-agent
-python -m venv .venv
-.venv/bin/pip install -e .
-.venv/bin/aws-sec-agent --version
+pipx install aws-sec-agent                                               # isolated command
+pip install "aws-sec-agent==0.1.0"                                       # in a venv
+pip install "git+https://github.com/gutehall/aws-security-agent@v0.1.0"  # from the tag, without PyPI
 ```
-
-Or install the tag without cloning: `pip install "git+https://github.com/gutehall/aws-security-agent@v0.1.0"`.
 
 ## Usage
 
@@ -104,7 +100,7 @@ aws iam create-policy --policy-name aws-sec-agent-read-only \
 
 ## Editors (MCP)
 
-`aws-sec-agent-mcp` is a local stdio MCP server for editors such as Cursor, Kiro, Claude Code and VS Code. Install it with the `mcp` extra, `pip install -e ".[mcp]"`, and point your editor at the `aws-sec-agent-mcp` command. It offers four read-only tools: `scan_account` (the same scan as the CLI, without a report file; model labels off unless asked), `get_finding` (one finding of the last scan in full), `get_analyzer` and `list_analyzers`. It cannot prompt for an MFA code, so refresh credentials before you use it.
+`aws-sec-agent-mcp` is a local stdio MCP server for editors such as Cursor, Kiro, Claude Code and VS Code. Install it with the `mcp` extra, `pipx install "aws-sec-agent[mcp]"` or `pip install "aws-sec-agent[mcp]"`, and point your editor at the `aws-sec-agent-mcp` command. It offers four read-only tools: `scan_account` (the same scan as the CLI, without a report file; model labels off unless asked), `get_finding` (one finding of the last scan in full), `get_analyzer` and `list_analyzers`. It cannot prompt for an MFA code, so refresh credentials before you use it.
 
 ## Limitations
 
