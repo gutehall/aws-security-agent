@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   python:
-    runs-on: [self-hosted, Linux, ARM64, private-ci]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: true
