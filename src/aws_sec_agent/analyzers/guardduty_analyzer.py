@@ -11,7 +11,9 @@ guardduty = regional_client("guardduty")
 NAME = "guardduty"
 # GuardDuty severity 7.0-8.9 is High and 9.0-10.0 Critical.
 HIGH = 7
-FINDING_TYPES_URL = "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_finding-types-active.html"
+FINDING_TYPES_URL = (
+    "https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_finding-types-active.html"
+)
 CRITERIA = {
     "Criterion": {
         "severity": {"GreaterThanOrEqual": HIGH},
@@ -20,9 +22,16 @@ CRITERIA = {
 }
 # GuardDuty Resource.ResourceType -> AWS service.
 _TYPE_SERVICE = {
-    "Instance": "ec2", "AccessKey": "iam", "S3Bucket": "s3", "EKSCluster": "eks",
-    "ECSCluster": "ecs", "Container": "ecs", "Lambda": "lambda", "RDSDBInstance": "rds",
-    "RDSLimitlessDB": "rds", "EC2NetworkInterface": "ec2",
+    "Instance": "ec2",
+    "AccessKey": "iam",
+    "S3Bucket": "s3",
+    "EKSCluster": "eks",
+    "ECSCluster": "ecs",
+    "Container": "ecs",
+    "Lambda": "lambda",
+    "RDSDBInstance": "rds",
+    "RDSLimitlessDB": "rds",
+    "EC2NetworkInterface": "ec2",
 }
 _ENABLE = "Enable GuardDuty in every region you use, with a detector set to ENABLED."
 
@@ -36,9 +45,13 @@ def analyze_guardduty() -> list[Finding]:
     if not detector_ids:
         return [
             Finding(
-                analyzer=NAME, check_id="SEC-009", title="GuardDuty is not enabled",
-                severity="high", resource_id="guardduty",
-                detail="No GuardDuty detector exists in this region.", remediation=_ENABLE,
+                analyzer=NAME,
+                check_id="SEC-009",
+                title="GuardDuty is not enabled",
+                severity="high",
+                resource_id="guardduty",
+                detail="No GuardDuty detector exists in this region.",
+                remediation=_ENABLE,
             )
         ]
     findings: list[Finding] = []
@@ -47,9 +60,13 @@ def analyze_guardduty() -> list[Finding]:
         if status != "ENABLED":
             findings.append(
                 Finding(
-                    analyzer=NAME, check_id="SEC-009", title="GuardDuty detector is disabled",
-                    severity="high", resource_id=detector_id,
-                    detail=f"Detector status is {status}.", remediation=_ENABLE,
+                    analyzer=NAME,
+                    check_id="SEC-009",
+                    title="GuardDuty detector is disabled",
+                    severity="high",
+                    resource_id=detector_id,
+                    detail=f"Detector status is {status}.",
+                    remediation=_ENABLE,
                 )
             )
             continue

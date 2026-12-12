@@ -26,26 +26,28 @@ STS_METHODS = frozenset({"get_caller_identity"})
 FORBIDDEN_SERVICES = frozenset({"ssm", "dynamodb", "sns", "athena"})
 # Reads that return data, secrets or credentials rather than configuration. The scan reports
 # posture; it never reads what the account stores.
-DATA_READS = frozenset({
-    ("s3", "get_object"),
-    ("s3", "get_object_torrent"),
-    ("secretsmanager", "get_secret_value"),
-    ("secretsmanager", "batch_get_secret_value"),
-    ("secretsmanager", "get_random_password"),
-    ("lambda", "get_function"),  # returns a download URL for the code
-    ("ec2", "get_password_data"),
-    ("ec2", "get_console_output"),
-    ("ec2", "get_console_screenshot"),
-    ("ecr", "get_authorization_token"),
-    ("ecr", "batch_get_image"),
-    ("ecr", "get_download_url_for_layer"),
-    ("glue", "get_connection"),
-    ("glue", "get_connections"),
-    ("codecommit", "get_blob"),
-    ("codecommit", "get_file"),
-    ("cognito-identity", "get_credentials_for_identity"),
-    ("lightsail", "get_instance_access_details"),
-})
+DATA_READS = frozenset(
+    {
+        ("s3", "get_object"),
+        ("s3", "get_object_torrent"),
+        ("secretsmanager", "get_secret_value"),
+        ("secretsmanager", "batch_get_secret_value"),
+        ("secretsmanager", "get_random_password"),
+        ("lambda", "get_function"),  # returns a download URL for the code
+        ("ec2", "get_password_data"),
+        ("ec2", "get_console_output"),
+        ("ec2", "get_console_screenshot"),
+        ("ecr", "get_authorization_token"),
+        ("ecr", "batch_get_image"),
+        ("ecr", "get_download_url_for_layer"),
+        ("glue", "get_connection"),
+        ("glue", "get_connections"),
+        ("codecommit", "get_blob"),
+        ("codecommit", "get_file"),
+        ("cognito-identity", "get_credentials_for_identity"),
+        ("lightsail", "get_instance_access_details"),
+    }
+)
 FORBIDDEN_TEXT = re.compile(r"(put_item|assume_role|PutItem|AssumeRole)\w*")
 # Attributes a handle may expose that are not AWS calls. `meta` is left out on purpose:
 # `x.meta.client` is the raw botocore client and would hide its calls from this scan.
@@ -325,9 +327,11 @@ def check_handle_imports(sources: dict[str, str]) -> list[Violation]:
                 module = _imported_module(node, importer)
                 for alias in node.names:
                     if alias.name in handles.get(module, ()):
-                        violations.append(Violation(
-                            path, node.lineno, f"imports client handle {module}.{alias.name}"
-                        ))
+                        violations.append(
+                            Violation(
+                                path, node.lineno, f"imports client handle {module}.{alias.name}"
+                            )
+                        )
                     elif f"{module}.{alias.name}" in handles:
                         aliases[alias.asname or alias.name] = f"{module}.{alias.name}"
             elif isinstance(node, ast.Import):
@@ -341,10 +345,13 @@ def check_handle_imports(sources: dict[str, str]) -> list[Violation]:
                 and node.value.id in aliases
                 and node.attr in handles[aliases[node.value.id]]
             ):
-                violations.append(Violation(
-                    path, node.lineno,
-                    f"uses client handle {aliases[node.value.id]}.{node.attr} from another module",
-                ))
+                violations.append(
+                    Violation(
+                        path,
+                        node.lineno,
+                        f"uses client handle {aliases[node.value.id]}.{node.attr} from another module",
+                    )
+                )
     return violations
 
 

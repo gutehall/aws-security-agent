@@ -11,19 +11,29 @@ pytestmark = pytest.mark.usefixtures("aws_env")
 
 
 def f(resource, service="", region=None):
-    return Finding(analyzer="x", check_id="C", title="t", severity="high", resource_id=resource,
-                   service=service, region=region)
+    return Finding(
+        analyzer="x",
+        check_id="C",
+        title="t",
+        severity="high",
+        resource_id=resource,
+        service=service,
+        region=region,
+    )
 
 
 def test_reads_the_tag_values():
     mapping = [
-        {"ResourceARN": f"arn:aws:ec2:{REGION}:{ACCOUNT}:instance/i-1",
-         "Tags": [{"Key": SUPPRESS_TAG, "Value": "bastion, reviewed"}]},
+        {
+            "ResourceARN": f"arn:aws:ec2:{REGION}:{ACCOUNT}:instance/i-1",
+            "Tags": [{"Key": SUPPRESS_TAG, "Value": "bastion, reviewed"}],
+        },
         {"ResourceARN": "arn:aws:s3:::logs", "Tags": [{"Key": SUPPRESS_TAG, "Value": ""}]},
     ]
     with stubs(("resourcegroupstaggingapi",)) as (ctx, s):
         s["resourcegroupstaggingapi"].add_response(
-            "get_resources", {"ResourceTagMappingList": mapping},
+            "get_resources",
+            {"ResourceTagMappingList": mapping},
             {"TagFilters": [{"Key": SUPPRESS_TAG}], "ResourcesPerPage": 100},
         )
         arns = run(ctx, suppressed_arns)
@@ -34,8 +44,11 @@ def test_reads_the_tag_values():
 
 
 def test_matches_arns_and_their_last_part_in_the_same_service_and_region():
-    arns = {"arn:aws:ec2:r1:a:instance/i-1": "why", "arn:aws:s3:::logs": "s3",
-            "arn:aws:elasticloadbalancing:r1:a:loadbalancer/app/web/1": "lb"}
+    arns = {
+        "arn:aws:ec2:r1:a:instance/i-1": "why",
+        "arn:aws:s3:::logs": "s3",
+        "arn:aws:elasticloadbalancing:r1:a:loadbalancer/app/web/1": "lb",
+    }
     found = [
         f("i-1", service="ec2", region="r1"),
         f("logs", service="s3"),
@@ -56,7 +69,9 @@ def test_analyze_marks_findings_and_a_tag_failure_is_a_warning(monkeypatch):
     monkeypatch.setitem(sys.modules, module.__name__, module)
     catalog = {"fake": AnalyzerEntry("regional", "fake_analyzer", "analyze")}
 
-    monkeypatch.setattr(analyze, "suppressed_arns", lambda: {f"arn:aws:fake:{REGION}:{ACCOUNT}:instance/i-1": "ok"})
+    monkeypatch.setattr(
+        analyze, "suppressed_arns", lambda: {f"arn:aws:fake:{REGION}:{ACCOUNT}:instance/i-1": "ok"}
+    )
     results = analyze.analyze_account(ScanContext(region=REGION), regions=[REGION], catalog=catalog)
     assert [x.suppressed for x in results[0].findings] == ["ok", None]
 

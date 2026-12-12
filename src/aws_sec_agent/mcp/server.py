@@ -80,19 +80,45 @@ def build_server() -> "MCPServer":
 
     server = MCPServer(name="aws-sec-agent", version=__version__, instructions=INSTRUCTIONS)
 
-    Profile = Annotated[str | None, Field(description="AWS profile from the shared config. Default: AWS_PROFILE or the default credential chain.")]  # noqa: E501
-    Regions = Annotated[list[str] | None, Field(description="Regions to scan, such as [\"eu-west-1\"]. Default: the profile's region, else eu-west-1.")]  # noqa: E501
-    Concurrency = Annotated[int, Field(description="Analyzers in flight at once.", ge=1, le=MAX_CONCURRENCY)]  # noqa: E501
-    UseLlm = Annotated[bool, Field(description="Label findings with the local model. Off by default; never changes findings or severities.")]  # noqa: E501
-    Limit = Annotated[int, Field(description="Most findings in the list.", ge=1, le=tools.MAX_LIMIT)]  # noqa: E501
+    Profile = Annotated[
+        str | None,
+        Field(
+            description="AWS profile from the shared config. Default: AWS_PROFILE or the default credential chain."
+        ),
+    ]  # noqa: E501
+    Regions = Annotated[
+        list[str] | None,
+        Field(
+            description='Regions to scan, such as ["eu-west-1"]. Default: the profile\'s region, else eu-west-1.'
+        ),
+    ]  # noqa: E501
+    Concurrency = Annotated[
+        int, Field(description="Analyzers in flight at once.", ge=1, le=MAX_CONCURRENCY)
+    ]  # noqa: E501
+    UseLlm = Annotated[
+        bool,
+        Field(
+            description="Label findings with the local model. Off by default; never changes findings or severities."
+        ),
+    ]  # noqa: E501
+    Limit = Annotated[
+        int, Field(description="Most findings in the list.", ge=1, le=tools.MAX_LIMIT)
+    ]  # noqa: E501
     read_only = {"read_only_hint": True, "destructive_hint": False, "idempotent_hint": True}
 
-    @server.tool(annotations=ToolAnnotations(
-        title="Scan the AWS account for security findings", open_world_hint=True, **read_only,
-    ))
+    @server.tool(
+        annotations=ToolAnnotations(
+            title="Scan the AWS account for security findings",
+            open_world_hint=True,
+            **read_only,
+        )
+    )
     async def scan_account(
-        ctx: Context, profile: Profile = None, regions: Regions = None,
-        concurrency: Concurrency = DEFAULT_CONCURRENCY, use_llm: UseLlm = False,
+        ctx: Context,
+        profile: Profile = None,
+        regions: Regions = None,
+        concurrency: Concurrency = DEFAULT_CONCURRENCY,
+        use_llm: UseLlm = False,
         limit: Limit = tools.DEFAULT_LIMIT,
     ) -> dict[str, Any]:
         """Scan one AWS account read-only with the built-in analyzers. Writes no report file
@@ -100,15 +126,25 @@ def build_server() -> "MCPServer":
         finding list, warnings, and notes that say what a zero means. Call get_finding for one
         finding in full."""
         return await _scan(
-            ctx, profile=profile, regions=regions, concurrency=concurrency, use_llm=use_llm,
+            ctx,
+            profile=profile,
+            regions=regions,
+            concurrency=concurrency,
+            use_llm=use_llm,
             limit=limit,
         )
 
-    @server.tool(annotations=ToolAnnotations(
-        title="Get one finding", open_world_hint=False, **read_only,
-    ))
+    @server.tool(
+        annotations=ToolAnnotations(
+            title="Get one finding",
+            open_world_hint=False,
+            **read_only,
+        )
+    )
     def get_finding(
-        id: Annotated[str, Field(description="Finding id from scan_account, such as f_0123456789ab.")],  # noqa: E501
+        id: Annotated[
+            str, Field(description="Finding id from scan_account, such as f_0123456789ab.")
+        ],  # noqa: E501
     ) -> dict[str, Any]:
         """One finding of the last scan in this session, in full: detail, remediation, source,
         suppression and the model label if any. Does not scan."""
@@ -117,11 +153,17 @@ def build_server() -> "MCPServer":
         except tools.ToolError as exc:
             raise ToolError(str(exc)) from None
 
-    @server.tool(annotations=ToolAnnotations(
-        title="Get one analyzer", open_world_hint=False, **read_only,
-    ))
+    @server.tool(
+        annotations=ToolAnnotations(
+            title="Get one analyzer",
+            open_world_hint=False,
+            **read_only,
+        )
+    )
     def get_analyzer(
-        id: Annotated[str, Field(description="Analyzer id from list_analyzers, such as iam or network.")],  # noqa: E501
+        id: Annotated[
+            str, Field(description="Analyzer id from list_analyzers, such as iam or network.")
+        ],  # noqa: E501
     ) -> dict[str, Any]:
         """One analyzer: scope (regional or global) and what it checks."""
         try:
@@ -129,9 +171,13 @@ def build_server() -> "MCPServer":
         except tools.ToolError as exc:
             raise ToolError(str(exc)) from None
 
-    @server.tool(annotations=ToolAnnotations(
-        title="List the analyzers", open_world_hint=False, **read_only,
-    ))
+    @server.tool(
+        annotations=ToolAnnotations(
+            title="List the analyzers",
+            open_world_hint=False,
+            **read_only,
+        )
+    )
     def list_analyzers() -> dict[str, Any]:
         """Every built-in analyzer: id, scope (regional or global), and what it checks."""
         return tools.list_analyzers()

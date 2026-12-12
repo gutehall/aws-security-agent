@@ -33,8 +33,12 @@ def _ebs_snapshots() -> list[Finding]:
     )
     return [
         Finding(
-            analyzer=NAME, check_id="DAT-023", title="EBS snapshot is public", severity="critical",
-            resource_id=snap["SnapshotId"], detail=f"Volume {snap.get('VolumeId', 'unknown')}.",
+            analyzer=NAME,
+            check_id="DAT-023",
+            title="EBS snapshot is public",
+            severity="critical",
+            resource_id=snap["SnapshotId"],
+            detail=f"Volume {snap.get('VolumeId', 'unknown')}.",
             remediation=_PRIVATE,
         )
         for page in pages
@@ -48,8 +52,12 @@ def _images() -> list[Finding]:
     ).get("Images", [])
     return [
         Finding(
-            analyzer=NAME, check_id="DAT-025", title="AMI is public", severity="high",
-            resource_id=image["ImageId"], detail=f"Name: {image.get('Name', '')}",
+            analyzer=NAME,
+            check_id="DAT-025",
+            title="AMI is public",
+            severity="high",
+            resource_id=image["ImageId"],
+            detail=f"Name: {image.get('Name', '')}",
             remediation=_PRIVATE,
         )
         for image in images
@@ -61,19 +69,21 @@ def _rds_snapshots() -> list[Finding]:
     for page in rds.get_paginator("describe_db_snapshots").paginate(SnapshotType="manual"):
         for snap in page.get("DBSnapshots", []):
             name = snap["DBSnapshotIdentifier"]
-            attrs = rds.describe_db_snapshot_attributes(DBSnapshotIdentifier=name).get(
-                "DBSnapshotAttributesResult", {}
-            ).get("DBSnapshotAttributes", [])
+            attrs = (
+                rds.describe_db_snapshot_attributes(DBSnapshotIdentifier=name)
+                .get("DBSnapshotAttributesResult", {})
+                .get("DBSnapshotAttributes", [])
+            )
             if _restorable_by_all(attrs):
                 findings.append(_public_rds(snap.get("DBSnapshotArn", name)))
-    for page in rds.get_paginator("describe_db_cluster_snapshots").paginate(
-        SnapshotType="manual"
-    ):
+    for page in rds.get_paginator("describe_db_cluster_snapshots").paginate(SnapshotType="manual"):
         for snap in page.get("DBClusterSnapshots", []):
             name = snap["DBClusterSnapshotIdentifier"]
-            attrs = rds.describe_db_cluster_snapshot_attributes(
-                DBClusterSnapshotIdentifier=name
-            ).get("DBClusterSnapshotAttributesResult", {}).get("DBClusterSnapshotAttributes", [])
+            attrs = (
+                rds.describe_db_cluster_snapshot_attributes(DBClusterSnapshotIdentifier=name)
+                .get("DBClusterSnapshotAttributesResult", {})
+                .get("DBClusterSnapshotAttributes", [])
+            )
             if _restorable_by_all(attrs):
                 findings.append(_public_rds(snap.get("DBClusterSnapshotArn", name)))
     return findings
@@ -81,15 +91,18 @@ def _rds_snapshots() -> list[Finding]:
 
 def _restorable_by_all(attrs: list[dict]) -> bool:
     return any(
-        a.get("AttributeName") == "restore" and "all" in a.get("AttributeValues", [])
-        for a in attrs
+        a.get("AttributeName") == "restore" and "all" in a.get("AttributeValues", []) for a in attrs
     )
 
 
 def _public_rds(arn: str) -> Finding:
     return Finding(
-        analyzer=NAME, check_id="DAT-024", title="RDS snapshot is public", severity="critical",
-        resource_id=arn, remediation=_PRIVATE,
+        analyzer=NAME,
+        check_id="DAT-024",
+        title="RDS snapshot is public",
+        severity="critical",
+        resource_id=arn,
+        remediation=_PRIVATE,
     )
 
 
@@ -102,13 +115,18 @@ def _queues() -> list[Finding]:
             ).get("Attributes", {})
             actions = public_actions(attrs.get("Policy"))
             if actions:
-                findings.append(Finding(
-                    analyzer=NAME, check_id="DAT-026", title="SQS queue policy allows anyone",
-                    severity="high", resource_id=attrs.get("QueueArn", url),
-                    detail=f"Actions open to everyone: {', '.join(actions)}",
-                    remediation="Limit the queue policy to named principals, or add an "
-                    "aws:SourceArn or aws:SourceAccount condition.",
-                ))
+                findings.append(
+                    Finding(
+                        analyzer=NAME,
+                        check_id="DAT-026",
+                        title="SQS queue policy allows anyone",
+                        severity="high",
+                        resource_id=attrs.get("QueueArn", url),
+                        detail=f"Actions open to everyone: {', '.join(actions)}",
+                        remediation="Limit the queue policy to named principals, or add an "
+                        "aws:SourceArn or aws:SourceAccount condition.",
+                    )
+                )
     return findings
 
 
@@ -125,11 +143,16 @@ def _functions() -> list[Finding]:
                 raise
             actions = public_actions(policy)
             if actions:
-                findings.append(Finding(
-                    analyzer=NAME, check_id="CMP-021",
-                    title="Lambda function policy allows anyone", severity="high",
-                    resource_id=arn, detail=f"Actions open to everyone: {', '.join(actions)}",
-                    remediation="Limit invoke permission to named principals, or require IAM "
-                    "auth on the function URL.",
-                ))
+                findings.append(
+                    Finding(
+                        analyzer=NAME,
+                        check_id="CMP-021",
+                        title="Lambda function policy allows anyone",
+                        severity="high",
+                        resource_id=arn,
+                        detail=f"Actions open to everyone: {', '.join(actions)}",
+                        remediation="Limit invoke permission to named principals, or require IAM "
+                        "auth on the function URL.",
+                    )
+                )
     return findings

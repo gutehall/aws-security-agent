@@ -12,15 +12,27 @@ SKIPPED = LlmSummary(status="skipped", line="LLM: skipped (--no-llm)")
 
 def report(results=(), warnings=(), findings=None):
     return build_report(
-        account_id="123456789012", profile="prod", regions=["eu-west-1"], results=list(results),
-        warnings=list(warnings), llm=SKIPPED, findings=findings, now=NOW,
+        account_id="123456789012",
+        profile="prod",
+        regions=["eu-west-1"],
+        results=list(results),
+        warnings=list(warnings),
+        llm=SKIPPED,
+        findings=findings,
+        now=NOW,
     )
 
 
 def finding(severity, resource, check="IAM1", service="iam", **kw):
     return Finding(
-        analyzer="iam", check_id=check, title=f"<b>{check}</b>", severity=severity,
-        resource_id=resource, service=service, remediation="Do the thing", **kw,
+        analyzer="iam",
+        check_id=check,
+        title=f"<b>{check}</b>",
+        severity=severity,
+        resource_id=resource,
+        service=service,
+        remediation="Do the thing",
+        **kw,
     )
 
 
@@ -36,10 +48,14 @@ def test_empty_report_names_the_account_and_says_nothing_was_checked():
 
 
 def test_json_is_camel_case_and_round_trips():
-    result = AnalyzerResult(analyzer="iam", ok=True, findings=[
-        finding("high", "arn:a", label=Label(verdict="confirm", why="real", model="m")),
-        finding("low", "arn:b", suppressed="accepted risk"),
-    ])
+    result = AnalyzerResult(
+        analyzer="iam",
+        ok=True,
+        findings=[
+            finding("high", "arn:a", label=Label(verdict="confirm", why="real", model="m")),
+            finding("low", "arn:b", suppressed="accepted risk"),
+        ],
+    )
     data = report([result])
     text = render_json(data)
     raw = json.loads(text)

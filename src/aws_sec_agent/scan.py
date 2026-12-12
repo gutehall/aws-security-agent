@@ -79,6 +79,11 @@ def run_pipeline(
         [f for r in results for f in r.findings], use_llm=request.use_llm, on_call=on_step
     )
     return build_report(
-        account_id=account_id, profile=request.profile, regions=regions, results=results,
-        warnings=warnings_from(results), llm=llm, findings=labelled,
+        account_id=account_id,
+        profile=request.profile,
+        regions=regions,
+        results=results,
+        warnings=warnings_from(results),
+        llm=llm,
+        findings=labelled,
     )

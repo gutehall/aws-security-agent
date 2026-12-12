@@ -17,9 +17,9 @@ ACCOUNT = "123456789012"
 
 
 @contextmanager
-def stubs(regional: tuple[str, ...] = (), global_: tuple[str, ...] = ()) -> Iterator[
-    tuple[ScanContext, dict[str, Stubber]]
-]:
+def stubs(
+    regional: tuple[str, ...] = (), global_: tuple[str, ...] = ()
+) -> Iterator[tuple[ScanContext, dict[str, Stubber]]]:
     """A ScanContext whose named clients are stubbed. Every queued response must be used."""
     ctx = ScanContext(region=REGION)
     stubbers = {s: Stubber(ctx.regional_client(s)) for s in regional}

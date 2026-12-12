@@ -14,7 +14,11 @@ pytestmark = pytest.mark.usefixtures("aws_env")
 
 def finding(resource: str, region: str | None = None) -> Finding:
     return Finding(
-        analyzer="fake", check_id="F1", title="t", severity="high", resource_id=resource,
+        analyzer="fake",
+        check_id="F1",
+        title="t",
+        severity="high",
+        resource_id=resource,
         region=region,
     )
 
@@ -70,15 +74,21 @@ def test_runs_global_once_and_regional_per_region(fake_module):
         return ended.set
 
     results = analyze_account(
-        ScanContext(region="eu-west-1"), regions=["eu-west-1", "eu-north-1"],
-        catalog=catalog, on_analyzer=on_analyzer,
+        ScanContext(region="eu-west-1"),
+        regions=["eu-west-1", "eu-north-1"],
+        catalog=catalog,
+        on_analyzer=on_analyzer,
     )
     assert [(r.analyzer, r.region, r.ok) for r in results] == [
-        ("global", None, True), ("regional", "eu-west-1", True), ("regional", "eu-north-1", True),
+        ("global", None, True),
+        ("regional", "eu-west-1", True),
+        ("regional", "eu-north-1", True),
     ]
     assert [f.region for r in results for f in r.findings] == [None, "eu-west-1", "eu-north-1"]
     assert [f.resource_id for r in results for f in r.findings] == [
-        "g-1", "r-eu-west-1", "r-eu-north-1"
+        "g-1",
+        "r-eu-west-1",
+        "r-eu-north-1",
     ]
     assert started == [("global", None), ("regional", "eu-west-1"), ("regional", "eu-north-1")]
     assert ended.is_set()

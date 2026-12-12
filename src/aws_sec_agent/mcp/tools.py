@@ -49,7 +49,6 @@ _REFRESH = (
 )
 
 
-
 class ScanState:
     """The last finished scan of this server process; get_finding reads it."""
 
@@ -172,8 +171,13 @@ def scan_account(
 
 def _short(f: Finding) -> dict[str, Any]:
     return {
-        "id": f.id, "severity": f.severity, "title": f.title, "resourceId": f.resource_id,
-        "region": f.region, "service": f.service, "checkId": f.check_id,
+        "id": f.id,
+        "severity": f.severity,
+        "title": f.title,
+        "resourceId": f.resource_id,
+        "region": f.region,
+        "service": f.service,
+        "checkId": f.check_id,
         "verdict": f.label.verdict if f.label else None,
     }
 
@@ -195,7 +199,9 @@ def get_analyzer(analyzer_id: str) -> dict[str, Any]:
         known = ", ".join(BUILT_IN_ANALYZERS)
         raise ToolError(f"No analyzer {analyzer_id!r}. Known: {known}")
     return {
-        "id": analyzer_id.strip(), "scope": entry.scope, "checks": entry.checks,
+        "id": analyzer_id.strip(),
+        "scope": entry.scope,
+        "checks": entry.checks,
         "module": f"aws_sec_agent.analyzers.{entry.module}.{entry.function}",
     }
 

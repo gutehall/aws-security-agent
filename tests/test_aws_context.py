@@ -33,7 +33,11 @@ class TestCredentials:
         ctx = ScanContext(profile="prod", region="eu-west-1")
         session_spy.assert_called_once_with(profile_name="prod")
         assert ctx.session.profile_name == "prod"
-        for client in (ctx.regional_client("ec2"), ctx.global_client("iam"), ctx.global_client("s3")):
+        for client in (
+            ctx.regional_client("ec2"),
+            ctx.global_client("iam"),
+            ctx.global_client("s3"),
+        ):
             assert access_key(client) == "ini-prod"
 
     def test_default_chain_without_a_profile(self, aws_env, session_spy):
@@ -65,7 +69,9 @@ class TestCredentials:
         aws_env(credentials_body=CREDENTIALS)
         ctx = ScanContext(profile="prod", region="eu-west-1")
         resolver = ctx.session._session.get_component("credential_provider")
-        with mock.patch.object(resolver, "load_credentials", wraps=resolver.load_credentials) as load:
+        with mock.patch.object(
+            resolver, "load_credentials", wraps=resolver.load_credentials
+        ) as load:
             threads = [
                 threading.Thread(target=fn, args=args)
                 for fn, args in (
@@ -83,12 +89,13 @@ class TestCredentials:
         load.assert_called_once_with()
         shared = ctx.credentials()
         clients = (
-            ctx.regional_client("ec2"), ctx.global_client("iam"), ctx.global_client("s3"),
+            ctx.regional_client("ec2"),
+            ctx.global_client("iam"),
+            ctx.global_client("s3"),
             ctx.regional_client("cloudwatch"),
         )
         for client in clients:
             assert client._request_signer._credentials is shared
-
 
     def test_mfa_profile_prompts_once_for_every_client(self, aws_env, monkeypatch):
         aws_env(
@@ -103,7 +110,9 @@ class TestCredentials:
         sts = mock.Mock()
         sts.assume_role.return_value = {
             "Credentials": {
-                "AccessKeyId": "assumed", "SecretAccessKey": "s", "SessionToken": "t",
+                "AccessKeyId": "assumed",
+                "SecretAccessKey": "s",
+                "SessionToken": "t",
                 "Expiration": "2999-01-01T00:00:00Z",
             },
             "AssumedRoleUser": {"Arn": "arn:aws:sts::123456789012:assumed-role/r/x"},
@@ -139,7 +148,9 @@ class TestMfaPrompt:
 
     def test_refuses_without_a_terminal(self, monkeypatch):
         monkeypatch.setattr("sys.stdin", io.StringIO("123456\n"))
-        with pytest.raises(RuntimeError, match=r"requires MFA \(arn:aws:iam::123456789012:mfa/me\)"):
+        with pytest.raises(
+            RuntimeError, match=r"requires MFA \(arn:aws:iam::123456789012:mfa/me\)"
+        ):
             prompt_for_mfa_code(self.PROMPT)
 
 
@@ -183,7 +194,10 @@ class TestClients:
     def test_destroy_closes_every_client(self):
         ctx = ScanContext(region="eu-west-1")
         clients = [ctx.regional_client("ec2"), ctx.global_client("iam")]
-        with mock.patch.object(clients[0], "close") as a, mock.patch.object(clients[1], "close") as b:
+        with (
+            mock.patch.object(clients[0], "close") as a,
+            mock.patch.object(clients[1], "close") as b,
+        ):
             ctx.destroy()
         a.assert_called_once_with()
         b.assert_called_once_with()

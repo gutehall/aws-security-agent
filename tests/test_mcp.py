@@ -65,20 +65,29 @@ def test_cancel_mid_scan_stops_before_the_next_analyzer(monkeypatch):
     module.analyze = lambda: ran.append("x") or []  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, module.__name__, module)
     monkeypatch.setattr(analyze, "suppressed_arns", lambda: {})
-    monkeypatch.setattr(analyze, "BUILT_IN_ANALYZERS", {
-        "fake": AnalyzerEntry("regional", "fake_analyzer", "analyze"),
-    })
+    monkeypatch.setattr(
+        analyze,
+        "BUILT_IN_ANALYZERS",
+        {
+            "fake": AnalyzerEntry("regional", "fake_analyzer", "analyze"),
+        },
+    )
     stub_sts(monkeypatch)
     steps: list[str] = []
     with pytest.raises(tools.ScanCancelled):
         tools.scan_account(
-            tools.ScanState(), regions=["eu-west-1", "eu-north-1"], concurrency=1,
-            progress=steps.append, cancelled=lambda: len(steps) >= 3,
+            tools.ScanState(),
+            regions=["eu-west-1", "eu-north-1"],
+            concurrency=1,
+            progress=steps.append,
+            cancelled=lambda: len(steps) >= 3,
         )
     # Waiting, the profile line, then the first analyzer; the second analyzer never starts.
-    assert steps == ["Waiting for any other scan to finish",
-                     "Profile: default credential chain · regions: eu-west-1, eu-north-1",
-                     "Analyzer: fake (eu-west-1)"]
+    assert steps == [
+        "Waiting for any other scan to finish",
+        "Profile: default credential chain · regions: eu-west-1, eu-north-1",
+        "Analyzer: fake (eu-west-1)",
+    ]
     assert ran == ["x"]
 
 
@@ -89,11 +98,20 @@ def test_get_finding_reads_the_last_scan(monkeypatch):
     state = tools.ScanState()
     with pytest.raises(tools.ToolError, match="call scan_account first"):
         tools.get_finding(state, "f_x")
-    found = Finding(analyzer="iam", check_id="SEC-002", title="t", severity="high",
-                    resource_id="arn:u", detail="d")
+    found = Finding(
+        analyzer="iam",
+        check_id="SEC-002",
+        title="t",
+        severity="high",
+        resource_id="arn:u",
+        detail="d",
+    )
     state.last = build_report(
-        account_id=ACCOUNT, profile=None, regions=["eu-west-1"],
-        results=[AnalyzerResult(analyzer="iam", ok=True, findings=[found])], warnings=[],
+        account_id=ACCOUNT,
+        profile=None,
+        regions=["eu-west-1"],
+        results=[AnalyzerResult(analyzer="iam", ok=True, findings=[found])],
+        warnings=[],
         llm=LlmSummary(status="skipped", line="LLM: skipped (--no-llm)"),
     )
     full = tools.get_finding(state, found.id)

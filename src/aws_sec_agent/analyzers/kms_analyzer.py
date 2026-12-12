@@ -44,8 +44,11 @@ def analyze_kms() -> list[Finding]:
             if enabled is not True:
                 findings.append(
                     Finding(
-                        analyzer=NAME, check_id="SEC-005", title="KMS key rotation is off",
-                        severity="medium", resource_id=arn,
+                        analyzer=NAME,
+                        check_id="SEC-005",
+                        title="KMS key rotation is off",
+                        severity="medium",
+                        resource_id=arn,
                         remediation="Enable automatic rotation for the customer-managed key.",
                     )
                 )

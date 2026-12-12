@@ -16,9 +16,21 @@ OPEN_V4 = "0.0.0.0/0"
 OPEN_V6 = "::/0"
 # Ports where open-to-the-world ingress is high severity: remote admin and data stores.
 SENSITIVE_PORTS = {
-    22: "SSH", 3389: "RDP", 23: "Telnet", 21: "FTP", 445: "SMB", 3306: "MySQL",
-    5432: "PostgreSQL", 1433: "SQL Server", 1521: "Oracle", 6379: "Redis", 11211: "Memcached",
-    27017: "MongoDB", 9200: "Elasticsearch", 5601: "Kibana", 2375: "Docker API",
+    22: "SSH",
+    3389: "RDP",
+    23: "Telnet",
+    21: "FTP",
+    445: "SMB",
+    3306: "MySQL",
+    5432: "PostgreSQL",
+    1433: "SQL Server",
+    1521: "Oracle",
+    6379: "Redis",
+    11211: "Memcached",
+    27017: "MongoDB",
+    9200: "Elasticsearch",
+    5601: "Kibana",
+    2375: "Docker API",
 }
 OLD_TLS = {"SSLv3", "TLSv1", "TLSv1.1"}
 
@@ -40,8 +52,11 @@ def _flow_logs() -> list[Finding]:
     }
     return [
         Finding(
-            analyzer=NAME, check_id="NET-002", title="VPC has no VPC-level flow log",
-            severity="medium", resource_id=vpc["VpcId"],
+            analyzer=NAME,
+            check_id="NET-002",
+            title="VPC has no VPC-level flow log",
+            severity="medium",
+            resource_id=vpc["VpcId"],
             detail="Flow logs on single subnets or network interfaces are not counted.",
             remediation="Enable VPC Flow Logs on the VPC, to CloudWatch Logs or S3.",
         )
@@ -80,12 +95,15 @@ def _security_groups() -> list[Finding]:
                 span = _ports(perm)
                 every_port = every_port or span is None
                 exposed += [
-                    f"{port} ({label})" for port, label in SENSITIVE_PORTS.items()
+                    f"{port} ({label})"
+                    for port, label in SENSITIVE_PORTS.items()
                     if (span is None or span[0] <= port <= span[1])
                     and f"{port} ({label})" not in exposed
                 ]
-                where = "all ports" if span is None else (
-                    f"port {span[0]}" if span[0] == span[1] else f"ports {span[0]}-{span[1]}"
+                where = (
+                    "all ports"
+                    if span is None
+                    else (f"port {span[0]}" if span[0] == span[1] else f"ports {span[0]}-{span[1]}")
                 )
                 rules.append(f"{where} from {', '.join(sources)}")
             if not rules:
@@ -93,7 +111,10 @@ def _security_groups() -> list[Finding]:
             check, severity, title = _classify(exposed, every_port)
             findings.append(
                 Finding(
-                    analyzer=NAME, check_id=check, title=title, severity=severity,
+                    analyzer=NAME,
+                    check_id=check,
+                    title=title,
+                    severity=severity,
                     resource_id=group_id,
                     detail="; ".join(rules)
                     + (f"; includes {', '.join(exposed)}" if exposed else ""),
@@ -133,29 +154,35 @@ def _load_balancers() -> list[Finding]:
             if attributes.get("access_logs.s3.enabled") != "true":
                 findings.append(
                     Finding(
-                        analyzer=NAME, check_id="NET-006",
-                        title="Load balancer access logging is off", severity="low",
-                        resource_id=arn, remediation="Enable access logs to an S3 bucket.",
+                        analyzer=NAME,
+                        check_id="NET-006",
+                        title="Load balancer access logging is off",
+                        severity="low",
+                        resource_id=arn,
+                        remediation="Enable access logs to an S3 bucket.",
                     )
                 )
             listeners = [
                 listener
-                for lpage in elbv2.get_paginator("describe_listeners").paginate(
-                    LoadBalancerArn=arn
-                )
+                for lpage in elbv2.get_paginator("describe_listeners").paginate(LoadBalancerArn=arn)
                 for listener in lpage.get("Listeners", [])
             ]
             internet = lb.get("Scheme") == "internet-facing"
-            if internet and listeners and not any(
-                lst.get("Protocol") in ("HTTPS", "TLS") for lst in listeners
+            if (
+                internet
+                and listeners
+                and not any(lst.get("Protocol") in ("HTTPS", "TLS") for lst in listeners)
             ):
                 findings.append(
                     Finding(
-                        analyzer=NAME, check_id="NET-007",
+                        analyzer=NAME,
+                        check_id="NET-007",
                         title="Internet-facing load balancer has no TLS listener",
-                        severity="medium", resource_id=arn,
-                        detail=", ".join(f"{lst.get('Protocol')}:{lst.get('Port')}"
-                                         for lst in listeners),
+                        severity="medium",
+                        resource_id=arn,
+                        detail=", ".join(
+                            f"{lst.get('Protocol')}:{lst.get('Port')}" for lst in listeners
+                        ),
                         remediation="Add an HTTPS or TLS listener with an ACM certificate and "
                         "redirect HTTP to it.",
                     )
@@ -177,9 +204,11 @@ def _load_balancers() -> list[Finding]:
                 if old:
                     findings.append(
                         Finding(
-                            analyzer=NAME, check_id="NET-012",
+                            analyzer=NAME,
+                            check_id="NET-012",
                             title="Load balancer listener allows TLS older than 1.2",
-                            severity="medium", resource_id=listener.get("ListenerArn", arn),
+                            severity="medium",
+                            resource_id=listener.get("ListenerArn", arn),
                             detail=f"Policy {name} allows {', '.join(old)}.",
                             remediation="Use a TLS 1.2+ policy such as "
                             "ELBSecurityPolicy-TLS13-1-2-2021-06.",
@@ -191,8 +220,10 @@ def _load_balancers() -> list[Finding]:
 def _api_domains() -> list[Finding]:
     return [
         Finding(
-            analyzer=NAME, check_id="NET-013",
-            title="API Gateway custom domain allows TLS 1.0", severity="medium",
+            analyzer=NAME,
+            check_id="NET-013",
+            title="API Gateway custom domain allows TLS 1.0",
+            severity="medium",
             resource_id=domain.get("domainName", ""),
             detail=f"Security policy {domain.get('securityPolicy')}.",
             remediation="Set the domain's security policy to TLS_1_2.",

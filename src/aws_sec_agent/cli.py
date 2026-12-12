@@ -79,10 +79,7 @@ _OPTIONS: dict[str, tuple[str, str | None]] = {
 }
 
 # String.prototype.trim: WhiteSpace and LineTerminator code points.
-_JS_WHITESPACE = (
-    "\t\n\v\f\r              "
-    "    　﻿"
-)
+_JS_WHITESPACE = "\t\n\v\f\r                  　﻿"
 
 
 def _trim(value: str) -> str:
@@ -246,7 +243,6 @@ def _positive_int(flag: str, raw: str | None, fallback: int, max_: int = _MAX_SA
     return n
 
 
-
 # ---------------------------------------------------------------- summary
 
 
@@ -394,7 +390,9 @@ def _scan(options: CliOptions) -> int:
         sys.stderr.write(f"Could not read the AWS config: {error}\n")
         return 1
     request = ScanRequest(
-        profile=options.profile, regions=tuple(regions), concurrency=options.concurrency,
+        profile=options.profile,
+        regions=tuple(regions),
+        concurrency=options.concurrency,
         use_llm=not options.no_llm,
     )
     try:

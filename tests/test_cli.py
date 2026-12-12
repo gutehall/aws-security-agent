@@ -14,21 +14,38 @@ class TestParse:
         options = parse_cli([])
         assert options is not None
         assert (options.profile, options.regions, options.out, options.json) == (
-            None, None, DEFAULT_OUT, None
+            None,
+            None,
+            DEFAULT_OUT,
+            None,
         )
         assert not options.open and not options.no_llm
 
     def test_flags(self):
-        options = parse_cli([
-            "--profile", " prod ", "--regions", "eu-west-1, eu-north-1,eu-west-1",
-            "--concurrency=8", "--out", "r.html", "--json", "r.json", "--open", "--no-llm",
-        ])
+        options = parse_cli(
+            [
+                "--profile",
+                " prod ",
+                "--regions",
+                "eu-west-1, eu-north-1,eu-west-1",
+                "--concurrency=8",
+                "--out",
+                "r.html",
+                "--json",
+                "r.json",
+                "--open",
+                "--no-llm",
+            ]
+        )
         assert options is not None
         assert options.profile == "prod"
         assert options.regions == ["eu-west-1", "eu-north-1"]
         assert options.concurrency == 8
         assert (options.out, options.json, options.open, options.no_llm) == (
-            "r.html", "r.json", True, True
+            "r.html",
+            "r.json",
+            True,
+            True,
         )
 
     @pytest.mark.parametrize(
@@ -77,9 +94,18 @@ class TestEmptyScan:
         opened: list[str] = []
         monkeypatch.setattr(cli, "_open_file", opened.append)
         out, js = tmp_path / "r.html", tmp_path / "r.json"
-        code = main([
-            "--regions", "eu-west-1", "--out", str(out), "--json", str(js), "--open", "--no-llm",
-        ])
+        code = main(
+            [
+                "--regions",
+                "eu-west-1",
+                "--out",
+                str(out),
+                "--json",
+                str(js),
+                "--open",
+                "--no-llm",
+            ]
+        )
         assert code == 0
         data = json.loads(js.read_text())
         assert data["accountId"] == ACCOUNT

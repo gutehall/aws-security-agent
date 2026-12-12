@@ -101,4 +101,6 @@ def test_maps_calls_to_iam_actions():
     assert iam_action("s3", "get_public_access_block") == "s3:GetBucketPublicAccessBlock"
     assert iam_action("s3control", "get_public_access_block") == "s3:GetAccountPublicAccessBlock"
     assert iam_action("accessanalyzer", "list_findings") == "access-analyzer:ListFindings"
-    assert iam_action("elbv2", "describe_ssl_policies") == "elasticloadbalancing:DescribeSSLPolicies"
+    assert (
+        iam_action("elbv2", "describe_ssl_policies") == "elasticloadbalancing:DescribeSSLPolicies"
+    )

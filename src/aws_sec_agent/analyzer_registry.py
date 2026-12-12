@@ -53,74 +53,108 @@ class AnalyzerEntry:
 # Analyzer id -> entry, in report order.
 BUILT_IN_ANALYZERS: Mapping[str, AnalyzerEntry] = {
     "iam": AnalyzerEntry(
-        "global", "iam_analyzer", "analyze_iam",
+        "global",
+        "iam_analyzer",
+        "analyze_iam",
         "Inline policies, console users without MFA, roles without a permissions boundary.",
     ),
     "s3": AnalyzerEntry(
-        "global", "s3_analyzer", "analyze_s3",
+        "global",
+        "s3_analyzer",
+        "analyze_s3",
         "Account and bucket Block Public Access, bucket default encryption.",
     ),
     "account": AnalyzerEntry(
-        "global", "account_analyzer", "analyze_account",
+        "global",
+        "account_analyzer",
+        "analyze_account",
         "Root MFA and access keys, password policy, unused and old access keys, "
         "customer-managed full-admin policies.",
     ),
     "securityhub": AnalyzerEntry(
-        "regional", "securityhub_analyzer", "analyze_securityhub",
+        "regional",
+        "securityhub_analyzer",
+        "analyze_securityhub",
         "Active failed Security Hub findings (critical, high, medium); Hub enabled.",
     ),
     "inspector2": AnalyzerEntry(
-        "regional", "inspector_analyzer", "analyze_inspector",
+        "regional",
+        "inspector_analyzer",
+        "analyze_inspector",
         "Active critical and high Inspector vulnerability findings.",
     ),
     "guardduty": AnalyzerEntry(
-        "regional", "guardduty_analyzer", "analyze_guardduty",
+        "regional",
+        "guardduty_analyzer",
+        "analyze_guardduty",
         "A GuardDuty detector is enabled; its high and critical findings.",
     ),
     "access-analyzer": AnalyzerEntry(
-        "regional", "access_analyzer_analyzer", "analyze_access_analyzer",
+        "regional",
+        "access_analyzer_analyzer",
+        "analyze_access_analyzer",
         "An IAM Access Analyzer exists; its active external-access findings.",
     ),
     "cloudtrail": AnalyzerEntry(
-        "regional", "cloudtrail_analyzer", "analyze_cloudtrail",
+        "regional",
+        "cloudtrail_analyzer",
+        "analyze_cloudtrail",
         "A trail logs the region; log file validation and KMS encryption of trails homed here.",
     ),
     "config": AnalyzerEntry(
-        "regional", "config_analyzer", "analyze_config",
+        "regional",
+        "config_analyzer",
+        "analyze_config",
         "The Config recorder is on; rules with noncompliant resources.",
     ),
     "kms": AnalyzerEntry(
-        "regional", "kms_analyzer", "analyze_kms",
+        "regional",
+        "kms_analyzer",
+        "analyze_kms",
         "Rotation of enabled customer-managed symmetric keys.",
     ),
     "secretsmanager": AnalyzerEntry(
-        "regional", "secrets_analyzer", "analyze_secrets",
+        "regional",
+        "secrets_analyzer",
+        "analyze_secrets",
         "Secrets without automatic rotation (metadata only, never values).",
     ),
     "network": AnalyzerEntry(
-        "regional", "network_analyzer", "analyze_network",
+        "regional",
+        "network_analyzer",
+        "analyze_network",
         "VPC flow logs, security groups open to the internet, load balancer logging and TLS, "
         "API Gateway domain TLS.",
     ),
     "data": AnalyzerEntry(
-        "regional", "data_analyzer", "analyze_data",
+        "regional",
+        "data_analyzer",
+        "analyze_data",
         "RDS encryption and public access, EFS and ElastiCache encryption at rest.",
     ),
     "ebs": AnalyzerEntry(
-        "regional", "ebs_analyzer", "analyze_ebs",
+        "regional",
+        "ebs_analyzer",
+        "analyze_ebs",
         "EBS encryption by default; unencrypted volumes.",
     ),
     "public-resources": AnalyzerEntry(
-        "regional", "public_resources_analyzer", "analyze_public_resources",
+        "regional",
+        "public_resources_analyzer",
+        "analyze_public_resources",
         "Public EBS snapshots, RDS snapshots and AMIs; SQS and Lambda policies open to anyone.",
     ),
     "compute": AnalyzerEntry(
-        "regional", "compute_analyzer", "analyze_compute",
+        "regional",
+        "compute_analyzer",
+        "analyze_compute",
         "Public EC2 instances, IMDSv1, deprecated Lambda runtimes, secret-looking Lambda "
         "variables, EKS public endpoint and version support.",
     ),
     "ecr": AnalyzerEntry(
-        "regional", "ecr_analyzer", "analyze_ecr",
+        "regional",
+        "ecr_analyzer",
+        "analyze_ecr",
         "Image scanning on push, tag immutability, repository policies open to anyone.",
     ),
 }
@@ -152,7 +186,9 @@ def run_analyzer(
     except Exception as error:
         logger.warning("Failed to load analyzer %s", analyzer_id, exc_info=error)
         return AnalyzerResult(
-            analyzer=analyzer_id, region=region, ok=False,
+            analyzer=analyzer_id,
+            region=region,
+            ok=False,
             error=f"Analyzer failed to load: {error_message(error)}",
         )
     try:
@@ -160,12 +196,18 @@ def run_analyzer(
     except Exception as error:
         logger.error("Analyzer %s failed", analyzer_id, exc_info=error)
         return AnalyzerResult(
-            analyzer=analyzer_id, region=region, ok=False, error=error_message(error),
+            analyzer=analyzer_id,
+            region=region,
+            ok=False,
+            error=error_message(error),
             analysis_time_ms=elapsed(),
         )
     stamped = [_stamp(f, analyzer_id, region) for f in findings]
     return AnalyzerResult(
-        analyzer=analyzer_id, region=region, ok=True, findings=stamped,
+        analyzer=analyzer_id,
+        region=region,
+        ok=True,
+        findings=stamped,
         analysis_time_ms=elapsed(),
     )
 

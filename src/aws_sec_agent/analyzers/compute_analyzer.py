@@ -17,17 +17,42 @@ eks = regional_client("eks")
 NAME = "compute"
 # Lambda runtimes past their deprecation date as of 2026-12. Update with
 # https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html#runtimes-deprecated
-DEPRECATED_RUNTIMES = frozenset({
-    "python2.7", "python3.6", "python3.7", "python3.8", "python3.9",
-    "nodejs", "nodejs4.3", "nodejs6.10", "nodejs8.10", "nodejs10.x", "nodejs12.x",
-    "nodejs14.x", "nodejs16.x", "nodejs18.x",
-    "java8", "dotnetcore1.0", "dotnetcore2.0", "dotnetcore2.1", "dotnetcore3.1", "dotnet5.0",
-    "dotnet6", "dotnet7", "ruby2.5", "ruby2.7", "ruby3.2", "go1.x", "provided",
-})
+DEPRECATED_RUNTIMES = frozenset(
+    {
+        "python2.7",
+        "python3.6",
+        "python3.7",
+        "python3.8",
+        "python3.9",
+        "nodejs",
+        "nodejs4.3",
+        "nodejs6.10",
+        "nodejs8.10",
+        "nodejs10.x",
+        "nodejs12.x",
+        "nodejs14.x",
+        "nodejs16.x",
+        "nodejs18.x",
+        "java8",
+        "dotnetcore1.0",
+        "dotnetcore2.0",
+        "dotnetcore2.1",
+        "dotnetcore3.1",
+        "dotnet5.0",
+        "dotnet6",
+        "dotnet7",
+        "ruby2.5",
+        "ruby2.7",
+        "ruby3.2",
+        "go1.x",
+        "provided",
+    }
+)
 # Environment variable names that suggest a plaintext secret. Only names are read into the
 # report; values never are.
-SECRET_NAME = re.compile(r"PASSWORD|PASSWD|SECRET|TOKEN|PRIVATE_KEY|API_KEY|ACCESS_KEY",
-                         re.IGNORECASE)
+SECRET_NAME = re.compile(
+    r"PASSWORD|PASSWD|SECRET|TOKEN|PRIVATE_KEY|API_KEY|ACCESS_KEY", re.IGNORECASE
+)
 _IMDS = "Require IMDSv2: set HttpTokens to required."
 
 
@@ -51,9 +76,12 @@ def _instances() -> list[Finding]:
                 if instance.get("PublicIpAddress"):
                     findings.append(
                         Finding(
-                            analyzer=NAME, check_id="CMP-001",
-                            title="EC2 instance has a public IP address", severity="medium",
-                            resource_id=instance_id, detail=instance["PublicIpAddress"],
+                            analyzer=NAME,
+                            check_id="CMP-001",
+                            title="EC2 instance has a public IP address",
+                            severity="medium",
+                            resource_id=instance_id,
+                            detail=instance["PublicIpAddress"],
                             remediation="Remove the public IP; reach the instance through a load "
                             "balancer, a VPN or SSM Session Manager.",
                         )
@@ -61,9 +89,12 @@ def _instances() -> list[Finding]:
                 if (instance.get("MetadataOptions") or {}).get("HttpTokens") != "required":
                     findings.append(
                         Finding(
-                            analyzer=NAME, check_id="CMP-008",
-                            title="EC2 instance allows IMDSv1", severity="medium",
-                            resource_id=instance_id, remediation=_IMDS,
+                            analyzer=NAME,
+                            check_id="CMP-008",
+                            title="EC2 instance allows IMDSv1",
+                            severity="medium",
+                            resource_id=instance_id,
+                            remediation=_IMDS,
                         )
                     )
     return findings
@@ -86,9 +117,12 @@ def _launch_templates() -> list[Finding]:
                 if options.get("HttpTokens") != "required":
                     findings.append(
                         Finding(
-                            analyzer=NAME, check_id="CMP-019",
+                            analyzer=NAME,
+                            check_id="CMP-019",
                             title="Launch template default version allows IMDSv1",
-                            severity="medium", resource_id=template_id, remediation=_IMDS,
+                            severity="medium",
+                            resource_id=template_id,
+                            remediation=_IMDS,
                         )
                     )
     return findings
@@ -103,23 +137,29 @@ def _functions() -> list[Finding]:
             if runtime in DEPRECATED_RUNTIMES:
                 findings.append(
                     Finding(
-                        analyzer=NAME, check_id="CMP-004",
-                        title="Lambda function uses a deprecated runtime", severity="high",
-                        resource_id=arn, detail=f"Runtime {runtime}.",
-                        remediation="Move to a supported runtime to keep getting security "
-                        "patches.",
+                        analyzer=NAME,
+                        check_id="CMP-004",
+                        title="Lambda function uses a deprecated runtime",
+                        severity="high",
+                        resource_id=arn,
+                        detail=f"Runtime {runtime}.",
+                        remediation="Move to a supported runtime to keep getting security patches.",
                     )
                 )
             names = sorted(
-                key for key in ((fn.get("Environment") or {}).get("Variables") or {})
+                key
+                for key in ((fn.get("Environment") or {}).get("Variables") or {})
                 if SECRET_NAME.search(key)
             )
             if names:
                 findings.append(
                     Finding(
-                        analyzer=NAME, check_id="CMP-020",
-                        title="Lambda environment variable may hold a secret", severity="medium",
-                        resource_id=arn, detail=f"Variable names: {', '.join(names)}",
+                        analyzer=NAME,
+                        check_id="CMP-020",
+                        title="Lambda environment variable may hold a secret",
+                        severity="medium",
+                        resource_id=arn,
+                        detail=f"Variable names: {', '.join(names)}",
                         remediation="Keep secrets in Secrets Manager or Parameter Store and read "
                         "them at run time.",
                     )
@@ -146,9 +186,12 @@ def _clusters() -> list[Finding]:
                 open_ = "0.0.0.0/0" in cidrs
                 findings.append(
                     Finding(
-                        analyzer=NAME, check_id="CMP-016",
-                        title="EKS API endpoint is public", severity="medium" if open_ else "low",
-                        resource_id=arn, detail=f"Allowed from {', '.join(cidrs)}.",
+                        analyzer=NAME,
+                        check_id="CMP-016",
+                        title="EKS API endpoint is public",
+                        severity="medium" if open_ else "low",
+                        resource_id=arn,
+                        detail=f"Allowed from {', '.join(cidrs)}.",
                         remediation="Use the private endpoint, or limit publicAccessCidrs.",
                     )
                 )
@@ -156,9 +199,12 @@ def _clusters() -> list[Finding]:
             if standard and version and version not in standard:
                 findings.append(
                     Finding(
-                        analyzer=NAME, check_id="CMP-017",
-                        title="EKS cluster is past standard support", severity="high",
-                        resource_id=arn, detail=f"Kubernetes {version}.",
+                        analyzer=NAME,
+                        check_id="CMP-017",
+                        title="EKS cluster is past standard support",
+                        severity="high",
+                        resource_id=arn,
+                        detail=f"Kubernetes {version}.",
                         remediation="Upgrade to a Kubernetes version in standard support.",
                     )
                 )

@@ -66,10 +66,14 @@ def analyze_account(
             try:
                 arns.update(with_scan_context(ctx, suppressed_arns))
             except Exception as error:
-                results.append(AnalyzerResult(
-                    analyzer="suppress-tags", region=region, ok=False,
-                    error=error_message(error),
-                ))
+                results.append(
+                    AnalyzerResult(
+                        analyzer="suppress-tags",
+                        region=region,
+                        ok=False,
+                        error=error_message(error),
+                    )
+                )
     if not arns:
         return results
     return [r.model_copy(update={"findings": apply(r.findings, arns)}) for r in results]

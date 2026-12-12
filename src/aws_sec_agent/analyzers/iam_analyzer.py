@@ -20,9 +20,7 @@ SERVICE_ROLE_PATHS = ("/aws-service-role/", "/aws-reserved/")
 
 def analyze_iam() -> list[Finding]:
     findings: list[Finding] = []
-    pages = iam.get_paginator("get_account_authorization_details").paginate(
-        Filter=["User", "Role"]
-    )
+    pages = iam.get_paginator("get_account_authorization_details").paginate(Filter=["User", "Role"])
     for page in pages:
         for role in page.get("RoleDetailList", []):
             if not role.get("Path", "/").startswith(SERVICE_ROLE_PATHS):
@@ -48,8 +46,11 @@ def _admin(arn: str, kind: str, inline: list[dict]) -> list[Finding]:
         return []
     return [
         Finding(
-            analyzer=NAME, check_id="SEC-020", title=f"IAM {kind} has a full-admin inline policy",
-            severity="high", resource_id=arn,
+            analyzer=NAME,
+            check_id="SEC-020",
+            title=f"IAM {kind} has a full-admin inline policy",
+            severity="high",
+            resource_id=arn,
             detail=f"Allows * on *: {', '.join(names)}",
             remediation="Grant only the actions and resources the principal needs.",
         )
@@ -63,16 +64,23 @@ def _role(role: dict) -> list[Finding]:
     if inline:
         out.append(
             Finding(
-                analyzer=NAME, check_id="SEC-001", title="IAM role has inline policies",
-                severity="medium", resource_id=arn, detail=f"Inline: {', '.join(inline)}",
+                analyzer=NAME,
+                check_id="SEC-001",
+                title="IAM role has inline policies",
+                severity="medium",
+                resource_id=arn,
+                detail=f"Inline: {', '.join(inline)}",
                 remediation="Prefer managed policies over inline policies for audit and reuse.",
             )
         )
     if not role.get("PermissionsBoundary"):
         out.append(
             Finding(
-                analyzer=NAME, check_id="SEC-004", title="IAM role has no permissions boundary",
-                severity="low", resource_id=arn,
+                analyzer=NAME,
+                check_id="SEC-004",
+                title="IAM role has no permissions boundary",
+                severity="low",
+                resource_id=arn,
                 remediation="Use a permissions boundary to cap what the role can be granted.",
             )
         )
@@ -86,9 +94,12 @@ def _user_policies(user: dict) -> list[Finding]:
     if attached:
         out.append(
             Finding(
-                analyzer=NAME, check_id="SEC-021",
-                title="IAM user has managed policies attached directly", severity="low",
-                resource_id=arn, detail=f"Attached: {', '.join(attached)}",
+                analyzer=NAME,
+                check_id="SEC-021",
+                title="IAM user has managed policies attached directly",
+                severity="low",
+                resource_id=arn,
+                detail=f"Attached: {', '.join(attached)}",
                 remediation="Attach policies to groups or roles, not to individual users.",
             )
         )
@@ -98,11 +109,14 @@ def _user_policies(user: dict) -> list[Finding]:
     return [
         *out,
         Finding(
-            analyzer=NAME, check_id="SEC-003", title="IAM user has inline policies",
-            severity="medium", resource_id=user.get("Arn", user.get("UserName", "")),
+            analyzer=NAME,
+            check_id="SEC-003",
+            title="IAM user has inline policies",
+            severity="medium",
+            resource_id=user.get("Arn", user.get("UserName", "")),
             detail=f"Inline: {', '.join(inline)}",
             remediation="Prefer managed policies, attached through groups.",
-        )
+        ),
     ]
 
 
@@ -115,15 +129,19 @@ def _user_mfa(name: str, arn: str) -> list[Finding]:
             return []
         raise
     devices = [
-        d for page in iam.get_paginator("list_mfa_devices").paginate(UserName=name)
+        d
+        for page in iam.get_paginator("list_mfa_devices").paginate(UserName=name)
         for d in page.get("MFADevices", [])
     ]
     if devices:
         return []
     return [
         Finding(
-            analyzer=NAME, check_id="SEC-002", title="IAM console user has no MFA",
-            severity="high", resource_id=arn,
+            analyzer=NAME,
+            check_id="SEC-002",
+            title="IAM console user has no MFA",
+            severity="high",
+            resource_id=arn,
             detail="The user has a console password and no MFA device.",
             remediation="Enable MFA for the user, or remove the console password.",
         )
