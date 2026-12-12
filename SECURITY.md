@@ -27,7 +27,7 @@ This is a volunteer-maintained project, so these are targets, not guarantees.
 In scope:
 
 - **A write, or a call outside the read-only policy.** The scan calls any AWS API that is not a Describe, Get, List or BatchGet call, or calls an action that [`iam/read-only-policy.json`](iam/read-only-policy.json) does not list.
-- **Data reads.** The scan reads data instead of configuration: secret values, S3 objects, Lambda code, EC2 passwords or console output.
+- **Data reads.** The scan reads data instead of configuration, such as secret values, S3 objects, Lambda code, container images, EC2 passwords or console output. `DATA_READS` in `tests/aws_calls.py` lists the calls the tests ban.
 - **Policy gaps.** The policy grants an action the scan does not call and the README does not document, or the read-only checks in `tests/test_readonly.py` and `tests/test_policy.py` can be bypassed.
 - **Credential and secret handling.** Credentials, tokens, secret values or Lambda environment values leak into the terminal, logs, the HTML or JSON report, or a model prompt. A role is assumed, or another account is scanned without its own profile.
 - **The report.** Account data in the HTML report can run script, or the report loads something from outside the file.
