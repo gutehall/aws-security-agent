@@ -280,42 +280,38 @@ def test_compute_hits_and_misses():
     assert "hunter2" not in leaky.model_dump_json()
 
 
-def test_launch_template_uses_account_imds_default():
+def _templates_with_defaults(defaults):
+    """CMP-019 findings for three templates under the given account-level IMDS defaults
+    (a dict, or None for an access-denied error)."""
     with stubs(("ec2", "lambda", "eks")) as (ctx, s):
         s["ec2"].add_response("describe_instances", {"Reservations": []})
-        s["ec2"].add_response(
-            "get_instance_metadata_defaults", {"AccountLevel": {"HttpTokens": "required"}}
-        )
+        if defaults is None:
+            s["ec2"].add_client_error("get_instance_metadata_defaults", "UnauthorizedOperation")
+        else:
+            s["ec2"].add_response("get_instance_metadata_defaults", {"AccountLevel": defaults})
         s["ec2"].add_response(
             "describe_launch_templates",
             {
                 "LaunchTemplates": [
-                    {"LaunchTemplateId": "lt-inherits"},
-                    {"LaunchTemplateId": "lt-optional"},
+                    {"LaunchTemplateId": t} for t in ("lt-unset", "lt-optional", "lt-required")
                 ]
             },
         )
-        s["ec2"].add_response(
-            "describe_launch_template_versions",
-            {
-                "LaunchTemplateVersions": [
-                    {"LaunchTemplateId": "lt-inherits", "LaunchTemplateData": {}}
-                ]
-            },
-            {"LaunchTemplateId": "lt-inherits", "Versions": ["$Default"]},
-        )
-        s["ec2"].add_response(
-            "describe_launch_template_versions",
-            {
-                "LaunchTemplateVersions": [
-                    {
-                        "LaunchTemplateId": "lt-optional",
-                        "LaunchTemplateData": {"MetadataOptions": {"HttpTokens": "optional"}},
-                    }
-                ]
-            },
-            {"LaunchTemplateId": "lt-optional", "Versions": ["$Default"]},
-        )
+        for template_id, options in (
+            ("lt-unset", None),
+            ("lt-optional", {"HttpTokens": "optional"}),
+            ("lt-required", {"HttpTokens": "required"}),
+        ):
+            data = {"MetadataOptions": options} if options else {}
+            s["ec2"].add_response(
+                "describe_launch_template_versions",
+                {
+                    "LaunchTemplateVersions": [
+                        {"LaunchTemplateId": template_id, "LaunchTemplateData": data}
+                    ]
+                },
+                {"LaunchTemplateId": template_id, "Versions": ["$Default"]},
+            )
         s["lambda"].add_response("list_functions", {"Functions": []})
         s["eks"].add_response(
             "describe_cluster_versions",
@@ -323,5 +319,15 @@ def test_launch_template_uses_account_imds_default():
             {"versionStatus": "STANDARD_SUPPORT"},
         )
         s["eks"].add_response("list_clusters", {"clusters": []})
-        found = run(ctx, analyze_compute)
-    assert checks(found) == [("CMP-019", "medium", "lt-optional")]
+        return [f.resource_id for f in run(ctx, analyze_compute)]
+
+
+def test_launch_template_uses_account_imds_default():
+    # Unset options take the account default; an explicit template option wins.
+    assert _templates_with_defaults({"HttpTokens": "required"}) == ["lt-optional"]
+    assert _templates_with_defaults({"HttpEndpoint": "disabled"}) == []
+    assert _templates_with_defaults({}) == ["lt-unset", "lt-optional"]
+
+
+def test_launch_template_default_unreadable_counts_unset_as_imds_v1():
+    assert _templates_with_defaults(None) == ["lt-unset", "lt-optional"]

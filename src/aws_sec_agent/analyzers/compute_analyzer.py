@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import re
 
+from botocore.exceptions import ClientError
+
 from aws_sec_agent.analyzers._shared import for_service
 from aws_sec_agent.aws.scan_scope import regional_client
 from aws_sec_agent.models import Finding
@@ -113,7 +115,12 @@ def _allows_imds_v1(options: dict) -> bool:
 def _launch_templates() -> list[Finding]:
     findings = []
     # A template that leaves an option unset gets the account-level default for the region.
-    defaults = ec2.get_instance_metadata_defaults().get("AccountLevel") or {}
+    # If the default cannot be read, unset options count as IMDSv1 allowed: more findings, not
+    # fewer, and the rest of the analyzer still runs.
+    try:
+        defaults = ec2.get_instance_metadata_defaults().get("AccountLevel") or {}
+    except ClientError:
+        defaults = {}
     for page in ec2.get_paginator("describe_launch_templates").paginate():
         for template in page.get("LaunchTemplates", []):
             template_id = template["LaunchTemplateId"]
