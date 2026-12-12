@@ -50,7 +50,8 @@
         "ec2:DescribeSnapshots",
         "ec2:DescribeVolumes",
         "ec2:DescribeVpcs",
-        "ec2:GetEbsEncryptionByDefault"
+        "ec2:GetEbsEncryptionByDefault",
+        "ec2:GetInstanceMetadataDefaults"
       ],
       "Resource": "*"
     },

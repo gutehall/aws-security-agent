@@ -32,15 +32,21 @@ def _rds() -> list[Finding]:
             if not db.get("DBClusterIdentifier") and db.get("StorageEncrypted") is not True:
                 findings.append(
                     Finding(
-                        analyzer=NAME, check_id="DAT-006", title="RDS instance is not encrypted",
-                        severity="high", resource_id=arn, remediation=_ENCRYPT + "instance.",
+                        analyzer=NAME,
+                        check_id="DAT-006",
+                        title="RDS instance is not encrypted",
+                        severity="high",
+                        resource_id=arn,
+                        remediation=_ENCRYPT + "instance.",
                     )
                 )
             if db.get("PubliclyAccessible") is True:
                 findings.append(
                     Finding(
-                        analyzer=NAME, check_id="DAT-007",
-                        title="RDS instance is publicly accessible", severity="high",
+                        analyzer=NAME,
+                        check_id="DAT-007",
+                        title="RDS instance is publicly accessible",
+                        severity="high",
                         resource_id=arn,
                         remediation="Turn off public accessibility; reach it from the VPC or a VPN.",
                     )
@@ -50,9 +56,13 @@ def _rds() -> list[Finding]:
             if cluster.get("StorageEncrypted") is not True:
                 findings.append(
                     Finding(
-                        analyzer=NAME, check_id="DAT-010", title="RDS cluster is not encrypted",
+                        analyzer=NAME,
+                        check_id="DAT-010",
+                        title="RDS cluster is not encrypted",
                         severity="high",
-                        resource_id=cluster.get("DBClusterArn", cluster.get("DBClusterIdentifier", "")),
+                        resource_id=cluster.get(
+                            "DBClusterArn", cluster.get("DBClusterIdentifier", "")
+                        ),
                         remediation=_ENCRYPT + "cluster.",
                     )
                 )
@@ -62,8 +72,11 @@ def _rds() -> list[Finding]:
 def _efs() -> list[Finding]:
     return [
         Finding(
-            analyzer=NAME, check_id="DAT-014", title="EFS file system is not encrypted",
-            severity="high", resource_id=fs.get("FileSystemArn", fs.get("FileSystemId", "")),
+            analyzer=NAME,
+            check_id="DAT-014",
+            title="EFS file system is not encrypted",
+            severity="high",
+            resource_id=fs.get("FileSystemArn", fs.get("FileSystemId", "")),
             remediation="Create an encrypted file system and move the data to it.",
         )
         for page in efs.get_paginator("describe_file_systems").paginate()
@@ -79,9 +92,11 @@ def _elasticache() -> list[Finding]:
             if group.get("AtRestEncryptionEnabled") is not True:
                 findings.append(
                     Finding(
-                        analyzer=NAME, check_id="DAT-018",
+                        analyzer=NAME,
+                        check_id="DAT-018",
                         title="ElastiCache replication group is not encrypted at rest",
-                        severity="high", resource_id=group.get("ARN", group.get("ReplicationGroupId", "")),
+                        severity="high",
+                        resource_id=group.get("ARN", group.get("ReplicationGroupId", "")),
                         remediation=_ENCRYPT + "replication group.",
                     )
                 )
@@ -93,8 +108,10 @@ def _elasticache() -> list[Finding]:
             if cluster.get("AtRestEncryptionEnabled") is not True:
                 findings.append(
                     Finding(
-                        analyzer=NAME, check_id="DAT-017",
-                        title="ElastiCache cluster is not encrypted at rest", severity="high",
+                        analyzer=NAME,
+                        check_id="DAT-017",
+                        title="ElastiCache cluster is not encrypted at rest",
+                        severity="high",
                         resource_id=cluster.get("ARN", cluster.get("CacheClusterId", "")),
                         remediation=_ENCRYPT + "cluster.",
                     )

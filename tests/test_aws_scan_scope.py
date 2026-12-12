@@ -48,7 +48,10 @@ iam = global_client("iam")
 class TestClientHandles:
     def test_forward_to_the_clients_of_the_scan_they_run_in(self):
         ctx = ScanContext(region="eu-west-1")
-        with Stubber(ctx.regional_client("ec2")) as ec2_stub, Stubber(ctx.global_client("iam")) as iam_stub:
+        with (
+            Stubber(ctx.regional_client("ec2")) as ec2_stub,
+            Stubber(ctx.global_client("iam")) as iam_stub,
+        ):
             ec2_stub.add_response("describe_instances", {"Reservations": []})
             iam_stub.add_response("get_account_summary", {"SummaryMap": {}})
 

@@ -15,20 +15,28 @@ NOW = datetime(2026, 12, 1, tzinfo=timezone.utc)
 
 def role(name, path="/", inline=(), boundary=False):
     out = {
-        "Path": path, "RoleName": name, "RoleId": "AROAEXAMPLE000000000",
-        "Arn": f"arn:aws:iam::{ACCOUNT}:role{path}{name}", "CreateDate": NOW,
+        "Path": path,
+        "RoleName": name,
+        "RoleId": "AROAEXAMPLE000000000",
+        "Arn": f"arn:aws:iam::{ACCOUNT}:role{path}{name}",
+        "CreateDate": NOW,
         "RolePolicyList": [{"PolicyName": p, "PolicyDocument": "{}"} for p in inline],
     }
     if boundary:
         out["PermissionsBoundary"] = {
-            "PermissionsBoundaryType": "Policy", "PermissionsBoundaryArn": f"arn:aws:iam::{ACCOUNT}:policy/boundary"}
+            "PermissionsBoundaryType": "Policy",
+            "PermissionsBoundaryArn": f"arn:aws:iam::{ACCOUNT}:policy/boundary",
+        }
     return out
 
 
 def user(name, inline=()):
     return {
-        "Path": "/", "UserName": name, "UserId": "AIDAEXAMPLE000000000",
-        "Arn": f"arn:aws:iam::{ACCOUNT}:user/{name}", "CreateDate": NOW,
+        "Path": "/",
+        "UserName": name,
+        "UserId": "AIDAEXAMPLE000000000",
+        "Arn": f"arn:aws:iam::{ACCOUNT}:user/{name}",
+        "CreateDate": NOW,
         "UserPolicyList": [{"PolicyName": p, "PolicyDocument": "{}"} for p in inline],
     }
 
@@ -51,10 +59,21 @@ class TestIam:
             iam.add_response("get_login_profile", login, {"UserName": "console-no-mfa"})
             iam.add_response("list_mfa_devices", {"MFADevices": []})
             iam.add_response("get_login_profile", login, {"UserName": "console-mfa"})
-            iam.add_response("list_mfa_devices", {"MFADevices": [
-                {"UserName": "console-mfa", "SerialNumber": f"arn:aws:iam::{ACCOUNT}:mfa/console-mfa", "EnableDate": NOW}]})
-            iam.add_client_error("get_login_profile", "NoSuchEntity", "none",
-                                 expected_params={"UserName": "api"})
+            iam.add_response(
+                "list_mfa_devices",
+                {
+                    "MFADevices": [
+                        {
+                            "UserName": "console-mfa",
+                            "SerialNumber": f"arn:aws:iam::{ACCOUNT}:mfa/console-mfa",
+                            "EnableDate": NOW,
+                        }
+                    ]
+                },
+            )
+            iam.add_client_error(
+                "get_login_profile", "NoSuchEntity", "none", expected_params={"UserName": "api"}
+            )
             found = run(ctx, analyze_iam)
         arn = f"arn:aws:iam::{ACCOUNT}:"
         assert checks(found) == [
@@ -66,8 +85,10 @@ class TestIam:
 
     def test_a_failed_user_check_is_unverified_not_clean(self):
         with stubs(global_=("iam",)) as (ctx, s):
-            s["iam"].add_response("get_account_authorization_details", {
-                "RoleDetailList": [], "UserDetailList": [user("u")]})
+            s["iam"].add_response(
+                "get_account_authorization_details",
+                {"RoleDetailList": [], "UserDetailList": [user("u")]},
+            )
             s["iam"].add_client_error("get_login_profile", "ServiceFailure", "boom")
             assert checks(run(ctx, analyze_iam)) == [
                 ("SEC-012", "info", f"arn:aws:iam::{ACCOUNT}:user/u")
@@ -75,9 +96,14 @@ class TestIam:
 
 
 def key_meta(key_id, **kw):
-    meta = {"KeyId": key_id, "Arn": f"arn:aws:kms:{REGION}:{ACCOUNT}:key/{key_id}",
-            "KeyManager": "CUSTOMER", "KeyState": "Enabled", "KeySpec": "SYMMETRIC_DEFAULT",
-            "Origin": "AWS_KMS"}
+    meta = {
+        "KeyId": key_id,
+        "Arn": f"arn:aws:kms:{REGION}:{ACCOUNT}:key/{key_id}",
+        "KeyManager": "CUSTOMER",
+        "KeyState": "Enabled",
+        "KeySpec": "SYMMETRIC_DEFAULT",
+        "Origin": "AWS_KMS",
+    }
     meta.update(kw)
     return {"KeyMetadata": meta}
 
@@ -85,7 +111,9 @@ def key_meta(key_id, **kw):
 def test_kms_rotation_hits_misses_and_skips():
     with stubs(("kms",)) as (ctx, s):
         kms = s["kms"]
-        kms.add_response("list_keys", {"Keys": [{"KeyId": k} for k in ("off", "on", "aws", "rsa", "deny")]})
+        kms.add_response(
+            "list_keys", {"Keys": [{"KeyId": k} for k in ("off", "on", "aws", "rsa", "deny")]}
+        )
         kms.add_response("describe_key", key_meta("off"), {"KeyId": "off"})
         kms.add_response("get_key_rotation_status", {"KeyRotationEnabled": False}, {"KeyId": "off"})
         kms.add_response("describe_key", key_meta("on"), {"KeyId": "on"})

@@ -63,7 +63,9 @@ def test_section_with_date_heading_and_missing_or_empty_section(tmp_path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
 
-    write_repo(tmp_path, "1.2.3", "# Changelog\n\n## v1.2.3 — 2026-12-02\n\nNotes.\n\n## v1.2.2\n\nOld.\n")
+    write_repo(
+        tmp_path, "1.2.3", "# Changelog\n\n## v1.2.3 — 2026-12-02\n\nNotes.\n\n## v1.2.2\n\nOld.\n"
+    )
     assert module.notes_for("v1.2.3", tmp_path) == "Notes.\n"
 
     (tmp_path / "CHANGELOG.md").write_text("# Changelog\n\n## v1.2.3\n\n## v1.2.2\n\nOld.\n")

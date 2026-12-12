@@ -127,8 +127,10 @@ class OllamaClient:
             raise LlmError("no model configured")
         payload: dict[str, Any] = {
             "model": model,
-            "messages": [{"role": "system", "content": system},
-                         {"role": "user", "content": prompt}],
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt},
+            ],
             "options": {"temperature": 0},
             "stream": False,
             "format": "json" if self._json_only else RESPONSE_SCHEMA,
@@ -163,15 +165,20 @@ def _data(text: str, limit: int) -> str:
 def _prompt(batch: Sequence[Finding]) -> str:
     rows = [
         {
-            "id": f.id, "severity": f.severity, "source": f.source, "service": f.service,
-            "check": f.check_id, "title": _data(f.title, _MAX_FIELD_CHARS),
-            "resource": _data(f.resource_id, _MAX_FIELD_CHARS), "region": f.region,
+            "id": f.id,
+            "severity": f.severity,
+            "source": f.source,
+            "service": f.service,
+            "check": f.check_id,
+            "title": _data(f.title, _MAX_FIELD_CHARS),
+            "resource": _data(f.resource_id, _MAX_FIELD_CHARS),
+            "region": f.region,
             "detail": _data(f.detail, _MAX_FIELD_CHARS),
         }
         for f in batch
     ]
     return (
-        "Label each finding. Answer with {\"verdicts\": [{\"id\", \"verdict\", \"why\"}]}.\n"
+        'Label each finding. Answer with {"verdicts": [{"id", "verdict", "why"}]}.\n'
         "<<<DATA\n" + json.dumps(rows, ensure_ascii=False, indent=1) + "\nDATA>>>"
     )
 
@@ -190,9 +197,15 @@ def parse_verdicts(text: str, allowed: set[str], model: str) -> dict[str, Label]
         if not isinstance(item, dict):
             continue
         finding_id, verdict, why = item.get("id"), item.get("verdict"), item.get("why", "")
-        if isinstance(finding_id, str) and finding_id in allowed and verdict in VERDICTS and finding_id not in labels:
+        if (
+            isinstance(finding_id, str)
+            and finding_id in allowed
+            and verdict in VERDICTS
+            and finding_id not in labels
+        ):
             labels[finding_id] = Label(
-                verdict=verdict, why=_clip(why if isinstance(why, str) else "", _MAX_WHY_CHARS),
+                verdict=verdict,
+                why=_clip(why if isinstance(why, str) else "", _MAX_WHY_CHARS),
                 model=model,
             )
     return labels
@@ -233,7 +246,9 @@ def review(
             failed += len(batches) - n + 1
             break
         # on_call may return a function that marks the step done (the CLI's progress).
-        done = on_call(f"LLM labels {n}/{len(batches)} ({len(batch)} findings)") if on_call else None
+        done = (
+            on_call(f"LLM labels {n}/{len(batches)} ({len(batch)} findings)") if on_call else None
+        )
         allowed = {f.id for f in batch}
         got: dict[str, Label] | None = None
         try:
@@ -258,12 +273,15 @@ def review(
             labels.update(got)
     if failed == len(batches):
         return out, LlmSummary(
-            status="failed", model=model,
+            status="failed",
+            model=model,
             line=f"LLM: {model} did not answer usefully; findings are unlabelled",
         )
     out = [f.model_copy(update={"label": labels[f.id]}) if f.id in labels else f for f in out]
     status: Literal["ok", "partial"] = "partial" if failed or len(labels) < len(active) else "ok"
     return out, LlmSummary(
-        status=status, model=model, labelled=len(labels),
+        status=status,
+        model=model,
+        labelled=len(labels),
         line=f"LLM: {model} labelled {len(labels)} of {len(active)} findings",
     )

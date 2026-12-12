@@ -63,7 +63,10 @@ def build_report(
         top_fixes=_top_fixes(active),
         analyzers=[
             AnalyzerRun(
-                analyzer=r.analyzer, region=r.region, ok=r.ok, findings=len(r.findings),
+                analyzer=r.analyzer,
+                region=r.region,
+                ok=r.ok,
+                findings=len(r.findings),
                 error=r.error,
             )
             for r in results
@@ -96,7 +99,10 @@ def _top_fixes(findings: Sequence[Finding]) -> list[Fix]:
     )
     return [
         Fix(
-            check_id=k[0], title=k[1], severity=first[k].severity, resources=counts[k],
+            check_id=k[0],
+            title=k[1],
+            severity=first[k].severity,
+            resources=counts[k],
             remediation=first[k].remediation,
         )
         for k in keys[:TOP_FIXES]

@@ -22,8 +22,10 @@ def analyze_access_analyzer() -> list[Finding]:
     if not analyzers:
         return [
             Finding(
-                analyzer=NAME, check_id="IAA-001",
-                title="No IAM Access Analyzer for external access", severity="medium",
+                analyzer=NAME,
+                check_id="IAA-001",
+                title="No IAM Access Analyzer for external access",
+                severity="medium",
                 resource_id="access-analyzer",
                 detail="No active account or organization analyzer exists in this region.",
                 remediation="Create an IAM Access Analyzer with the account (or organization) "
@@ -46,9 +48,11 @@ def analyze_access_analyzer() -> list[Finding]:
 def _finding(raw: dict) -> Finding:
     public = raw.get("isPublic") is True
     principal = raw.get("principal") or {}
-    who = "anyone (public)" if public else ", ".join(
-        f"{k}={v}" for k, v in sorted(principal.items())
-    ) or "an external principal"
+    who = (
+        "anyone (public)"
+        if public
+        else ", ".join(f"{k}={v}" for k, v in sorted(principal.items())) or "an external principal"
+    )
     actions = ", ".join(raw.get("action") or [])
     kind = raw.get("resourceType", "").split("::")  # AWS::S3::Bucket -> s3
     return Finding(

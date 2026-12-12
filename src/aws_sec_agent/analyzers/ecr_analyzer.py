@@ -34,34 +34,48 @@ def analyze_ecr() -> list[Finding]:
             by_rule = any(fnmatchcase(repo.get("repositoryName", ""), f) for f in filters)
             by_repo = not enhanced and repo.get("imageScanningConfiguration", {}).get("scanOnPush")
             if not by_rule and not by_repo:
-                findings.append(Finding(
-                    analyzer=NAME, check_id="CMP-022",
-                    title="ECR repository does not scan images on push", severity="low",
-                    resource_id=arn,
-                    remediation="Turn on scan on push, or a registry scanning rule for all "
-                    "repositories.",
-                ))
+                findings.append(
+                    Finding(
+                        analyzer=NAME,
+                        check_id="CMP-022",
+                        title="ECR repository does not scan images on push",
+                        severity="low",
+                        resource_id=arn,
+                        remediation="Turn on scan on push, or a registry scanning rule for all "
+                        "repositories.",
+                    )
+                )
             if repo.get("imageTagMutability", "MUTABLE").startswith("MUTABLE"):
-                findings.append(Finding(
-                    analyzer=NAME, check_id="CMP-023", title="ECR image tags are mutable",
-                    severity="low", resource_id=arn,
-                    detail="A pushed tag can be moved to a different image.",
-                    remediation="Set tag immutability so a tag always names the same image.",
-                ))
+                findings.append(
+                    Finding(
+                        analyzer=NAME,
+                        check_id="CMP-023",
+                        title="ECR image tags are mutable",
+                        severity="low",
+                        resource_id=arn,
+                        detail="A pushed tag can be moved to a different image.",
+                        remediation="Set tag immutability so a tag always names the same image.",
+                    )
+                )
             try:
-                policy = ecr.get_repository_policy(
-                    repositoryName=repo["repositoryName"]
-                ).get("policyText")
+                policy = ecr.get_repository_policy(repositoryName=repo["repositoryName"]).get(
+                    "policyText"
+                )
             except ClientError as error:
                 if error_code(error) == "RepositoryPolicyNotFoundException":
                     continue
                 raise
             actions = public_actions(policy)
             if actions:
-                findings.append(Finding(
-                    analyzer=NAME, check_id="CMP-024",
-                    title="ECR repository policy allows anyone", severity="high",
-                    resource_id=arn, detail=f"Actions open to everyone: {', '.join(actions)}",
-                    remediation="Limit the policy to named accounts or your organization.",
-                ))
+                findings.append(
+                    Finding(
+                        analyzer=NAME,
+                        check_id="CMP-024",
+                        title="ECR repository policy allows anyone",
+                        severity="high",
+                        resource_id=arn,
+                        detail=f"Actions open to everyone: {', '.join(actions)}",
+                        remediation="Limit the policy to named accounts or your organization.",
+                    )
+                )
     return findings

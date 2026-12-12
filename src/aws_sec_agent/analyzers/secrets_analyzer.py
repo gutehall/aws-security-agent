@@ -19,8 +19,11 @@ def analyze_secrets() -> list[Finding]:
                 continue
             findings.append(
                 Finding(
-                    analyzer=NAME, check_id="SEC-007", title="Secret has rotation off",
-                    severity="medium", resource_id=secret.get("ARN", secret.get("Name", "")),
+                    analyzer=NAME,
+                    check_id="SEC-007",
+                    title="Secret has rotation off",
+                    severity="medium",
+                    resource_id=secret.get("ARN", secret.get("Name", "")),
                     remediation="Turn on automatic rotation for credentials that support it.",
                 )
             )

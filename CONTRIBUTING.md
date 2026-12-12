@@ -16,6 +16,7 @@ CI runs these on Python 3.11 and 3.12. Run them before you open a pull request:
 ```sh
 .venv/bin/pytest -q
 .venv/bin/ruff check src tests scripts
+.venv/bin/ruff format --check src tests scripts
 .venv/bin/mypy src
 ```
 

@@ -19,12 +19,16 @@ NOW = datetime(2026, 12, 1, tzinfo=timezone.utc)
 
 def hub_finding(n: int, label: str = "HIGH") -> dict:
     return {
-        "SchemaVersion": "2018-10-08", "Id": f"f-{n}",
+        "SchemaVersion": "2018-10-08",
+        "Id": f"f-{n}",
         "ProductArn": f"arn:aws:securityhub:{REGION}::product/aws/securityhub",
         "GeneratorId": "aws-foundational-security-best-practices/v/1.0.0/S3.8",
-        "AwsAccountId": ACCOUNT, "CreatedAt": "2026-12-01T00:00:00Z",
-        "UpdatedAt": "2026-12-01T00:00:00Z", "Title": "S3 buckets should block public access",
-        "Description": "desc", "Severity": {"Label": label},
+        "AwsAccountId": ACCOUNT,
+        "CreatedAt": "2026-12-01T00:00:00Z",
+        "UpdatedAt": "2026-12-01T00:00:00Z",
+        "Title": "S3 buckets should block public access",
+        "Description": "desc",
+        "Severity": {"Label": label},
         "Compliance": {"Status": "FAILED", "SecurityControlId": "S3.8"},
         "Remediation": {"Recommendation": {"Text": "Fix it", "Url": "https://docs/s3.8"}},
         "Resources": [{"Type": "AwsS3Bucket", "Id": f"arn:aws:s3:::bucket-{n}"}],
@@ -39,16 +43,15 @@ class TestSecurityHub:
             )
             found = run(ctx, analyze_securityhub)
         assert checks(found) == [
-            ("S3.8", "high", "arn:aws:s3:::bucket-1"), ("S3.8", "critical", "arn:aws:s3:::bucket-2"),
+            ("S3.8", "high", "arn:aws:s3:::bucket-1"),
+            ("S3.8", "critical", "arn:aws:s3:::bucket-2"),
         ]
         assert found[0].remediation == "Fix it https://docs/s3.8"
 
     def test_not_enabled_is_a_finding(self):
         with stubs(("securityhub",)) as (ctx, s):
             s["securityhub"].add_client_error("get_findings", "InvalidAccessException", "no")
-            assert checks(run(ctx, analyze_securityhub)) == [
-                ("HUB-001", "medium", "securityhub")
-            ]
+            assert checks(run(ctx, analyze_securityhub)) == [("HUB-001", "medium", "securityhub")]
 
     def test_access_denied_raises_so_the_registry_warns(self):
         with stubs(("securityhub",)) as (ctx, s):
@@ -68,11 +71,17 @@ class TestSecurityHub:
 
 def test_inspector_maps_active_critical_and_high():
     raw = {
-        "awsAccountId": ACCOUNT, "description": "openssl", "findingArn": "arn:f",
-        "firstObservedAt": NOW, "lastObservedAt": NOW, "remediation": {
-            "recommendation": {"text": "Update openssl"}},
-        "resources": [{"id": "i-1", "type": "AWS_EC2_INSTANCE"}], "severity": "CRITICAL",
-        "status": "ACTIVE", "type": "PACKAGE_VULNERABILITY", "title": "CVE-2026-1 - openssl",
+        "awsAccountId": ACCOUNT,
+        "description": "openssl",
+        "findingArn": "arn:f",
+        "firstObservedAt": NOW,
+        "lastObservedAt": NOW,
+        "remediation": {"recommendation": {"text": "Update openssl"}},
+        "resources": [{"id": "i-1", "type": "AWS_EC2_INSTANCE"}],
+        "severity": "CRITICAL",
+        "status": "ACTIVE",
+        "type": "PACKAGE_VULNERABILITY",
+        "title": "CVE-2026-1 - openssl",
         "packageVulnerabilityDetails": {"vulnerabilityId": "CVE-2026-1", "source": "NVD"},
     }
     with stubs(("inspector2",)) as (ctx, s):
@@ -98,10 +107,17 @@ class TestGuardDuty:
 
     def test_lists_high_findings_with_a_remediation_pointer(self):
         finding = {
-            "AccountId": ACCOUNT, "Arn": "arn:gd", "CreatedAt": "2026-12-01T00:00:00Z",
-            "Id": "g1", "Region": REGION, "SchemaVersion": "2.0", "Severity": 8.0,
-            "Type": "UnauthorizedAccess:EC2/SSHBruteForce", "UpdatedAt": "2026-12-01T00:00:00Z",
-            "Title": "SSH brute force", "Description": "d",
+            "AccountId": ACCOUNT,
+            "Arn": "arn:gd",
+            "CreatedAt": "2026-12-01T00:00:00Z",
+            "Id": "g1",
+            "Region": REGION,
+            "SchemaVersion": "2.0",
+            "Severity": 8.0,
+            "Type": "UnauthorizedAccess:EC2/SSHBruteForce",
+            "UpdatedAt": "2026-12-01T00:00:00Z",
+            "Title": "SSH brute force",
+            "Description": "d",
             "Resource": {"ResourceType": "Instance", "InstanceDetails": {"InstanceId": "i-9"}},
         }
         with stubs(("guardduty",)) as (ctx, s):
@@ -119,7 +135,11 @@ class TestGuardDuty:
 class TestAccessAnalyzer:
     def analyzer(self, type_="ACCOUNT"):
         return {
-            "arn": "arn:aa", "name": "a", "type": type_, "createdAt": NOW, "status": "ACTIVE",
+            "arn": "arn:aa",
+            "name": "a",
+            "type": type_,
+            "createdAt": NOW,
+            "status": "ACTIVE",
         }
 
     def test_no_external_analyzer_is_a_finding(self):
@@ -133,15 +153,24 @@ class TestAccessAnalyzer:
 
     def test_surfaces_principal_and_resource(self):
         raw = {
-            "id": "x", "resource": "arn:aws:s3:::shared", "resourceType": "AWS::S3::Bucket",
-            "principal": {"AWS": "999999999999"}, "action": ["s3:GetObject"],
-            "condition": {}, "createdAt": NOW, "analyzedAt": NOW, "updatedAt": NOW,
-            "status": "ACTIVE", "resourceOwnerAccount": ACCOUNT, "isPublic": False,
+            "id": "x",
+            "resource": "arn:aws:s3:::shared",
+            "resourceType": "AWS::S3::Bucket",
+            "principal": {"AWS": "999999999999"},
+            "action": ["s3:GetObject"],
+            "condition": {},
+            "createdAt": NOW,
+            "analyzedAt": NOW,
+            "updatedAt": NOW,
+            "status": "ACTIVE",
+            "resourceOwnerAccount": ACCOUNT,
+            "isPublic": False,
         }
         with stubs(("accessanalyzer",)) as (ctx, s):
             s["accessanalyzer"].add_response("list_analyzers", {"analyzers": [self.analyzer()]})
             s["accessanalyzer"].add_response(
-                "list_findings", {"findings": [raw]},
+                "list_findings",
+                {"findings": [raw]},
                 {"analyzerArn": "arn:aa", "filter": {"status": {"eq": ["ACTIVE"]}}},
             )
             found = run(ctx, analyze_access_analyzer)
@@ -152,26 +181,36 @@ class TestAccessAnalyzer:
 class TestConfig:
     def test_missing_recorder(self):
         with stubs(("config",)) as (ctx, s):
-            s["config"].add_response("describe_configuration_recorders",
-                                     {"ConfigurationRecorders": []})
-            s["config"].add_response("describe_configuration_recorder_status",
-                                     {"ConfigurationRecordersStatus": []})
+            s["config"].add_response(
+                "describe_configuration_recorders", {"ConfigurationRecorders": []}
+            )
+            s["config"].add_response(
+                "describe_configuration_recorder_status", {"ConfigurationRecordersStatus": []}
+            )
             assert checks(run(ctx, analyze_config)) == [("CFG-001", "medium", "config")]
 
     def test_summarizes_top_rules(self, monkeypatch):
         monkeypatch.setattr("aws_sec_agent.analyzers.config_analyzer.TOP_RULES", 1)
         rule = lambda name, n: {  # noqa: E731
-            "ConfigRuleName": name, "Compliance": {
+            "ConfigRuleName": name,
+            "Compliance": {
                 "ComplianceType": "NON_COMPLIANT",
-                "ComplianceContributorCount": {"CappedCount": n, "CapExceeded": False}},
+                "ComplianceContributorCount": {"CappedCount": n, "CapExceeded": False},
+            },
         }
         with stubs(("config",)) as (ctx, s):
-            s["config"].add_response("describe_configuration_recorders", {
-                "ConfigurationRecorders": [{"name": "default"}]})
-            s["config"].add_response("describe_configuration_recorder_status", {
-                "ConfigurationRecordersStatus": [{"name": "default", "recording": True}]})
-            s["config"].add_response("describe_compliance_by_config_rule", {
-                "ComplianceByConfigRules": [rule("small", 2), rule("big", 40), rule("mid", 5)]})
+            s["config"].add_response(
+                "describe_configuration_recorders",
+                {"ConfigurationRecorders": [{"name": "default"}]},
+            )
+            s["config"].add_response(
+                "describe_configuration_recorder_status",
+                {"ConfigurationRecordersStatus": [{"name": "default", "recording": True}]},
+            )
+            s["config"].add_response(
+                "describe_compliance_by_config_rule",
+                {"ComplianceByConfigRules": [rule("small", 2), rule("big", 40), rule("mid", 5)]},
+            )
             found = run(ctx, analyze_config)
         assert checks(found) == [("CFG-003", "medium", "big"), ("CFG-003", "low", "config")]
         assert found[1].detail == "mid, small"

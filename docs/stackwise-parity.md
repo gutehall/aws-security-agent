@@ -94,11 +94,11 @@ aws-sec-agent replaces StackWise for security scanning. This list maps each secu
 | CMP-001 EC2 public IP | Covered | `compute` CMP-001, for pending, running and stopped instances. |
 | CMP-002, 003, 005, 006, 007, 009, 011, 012, 013, 014, 015, 018 | Out of scope | Performance, cost or resilience. |
 | CMP-004 Lambda deprecated runtime | Covered | `compute` CMP-004, with the runtimes deprecated as of 2026-12. |
-| CMP-008 EC2 allows IMDSv1 | Covered | `compute` CMP-008 |
+| CMP-008 EC2 allows IMDSv1 | Covered | `compute` CMP-008. Instances with the metadata endpoint off are skipped. |
 | CMP-010 Lambda without VPC | Deferred | Not a weakness on its own; many functions need no VPC. |
 | CMP-016 EKS public endpoint | Covered | `compute` CMP-016: medium when open to 0.0.0.0/0, low when limited by CIDR. |
 | CMP-017 EKS deprecated version | Covered | `compute` CMP-017, from `eks:DescribeClusterVersions` (standard support) instead of a fixed version. |
-| CMP-019 Launch template allows IMDSv1 | Covered | `compute` CMP-019, default version. |
+| CMP-019 Launch template allows IMDSv1 | Covered | `compute` CMP-019, default version. Options the template leaves unset take the account-level IMDS default for the region. |
 | CMP-020 | New | `compute` CMP-020: Lambda environment variable names that look like secrets. Values are never put in the report. |
 | CMP-021 | New | `public-resources`: Lambda function policy allows anyone. |
 | CMP-022 | New | `ecr`: repository does not scan images on push. |

@@ -15,7 +15,14 @@ def test_finds_the_analyzers(scanned):
     calls, _ = scanned
     assert any(call.path.startswith("analyzers/") for call in calls)
     assert {call.service for call in calls} >= {
-        "sts", "iam", "s3", "securityhub", "inspector2", "guardduty", "accessanalyzer", "ec2"
+        "sts",
+        "iam",
+        "s3",
+        "securityhub",
+        "inspector2",
+        "guardduty",
+        "accessanalyzer",
+        "ec2",
     }
 
 
@@ -48,8 +55,12 @@ def test_secrets_manager_is_metadata_only(scanned):
 
 @pytest.mark.parametrize(
     ("service", "method"),
-    [("secretsmanager", "get_secret_value"), ("s3", "get_object"), ("lambda", "get_function"),
-     ("ec2", "get_password_data")],
+    [
+        ("secretsmanager", "get_secret_value"),
+        ("s3", "get_object"),
+        ("lambda", "get_function"),
+        ("ec2", "get_password_data"),
+    ],
 )
 def test_rejects_data_reads(service, method):
     source = f'c = regional_client("{service}")\nc.{method}()\n'
@@ -108,9 +119,7 @@ def test_rejects_delete_call():
 
 def test_rejects_mutating_paginator_and_non_literal_operation():
     source = (
-        'ec2 = regional_client("ec2")\n'
-        'ec2.get_paginator("delete_volumes")\n'
-        "ec2.get_paginator(op)\n"
+        'ec2 = regional_client("ec2")\nec2.get_paginator("delete_volumes")\nec2.get_paginator(op)\n'
     )
     assert _messages(source) == [
         "calls ec2.delete_volumes, which is not a read",
@@ -120,9 +129,7 @@ def test_rejects_mutating_paginator_and_non_literal_operation():
 
 def test_rejects_sts_other_than_get_caller_identity():
     source = 'sts = global_client("sts")\nsts.get_session_token()\n'
-    assert _messages(source) == [
-        "calls sts.get_session_token; STS is get_caller_identity only"
-    ]
+    assert _messages(source) == ["calls sts.get_session_token; STS is get_caller_identity only"]
 
 
 def test_rejects_assume_role_anywhere():
@@ -148,9 +155,7 @@ def test_rejects_mutating_call_on_a_context_client():
 
 def test_rejects_the_raw_client_behind_meta():
     _, bad = scan_source(
-        'ec2 = regional_client("ec2")\n'
-        "ec2.meta.client.terminate_instances()\n"
-        "c = ec2.meta.client\n"
+        'ec2 = regional_client("ec2")\nec2.meta.client.terminate_instances()\nc = ec2.meta.client\n'
     )
     assert bad
 

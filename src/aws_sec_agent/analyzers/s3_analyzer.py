@@ -32,10 +32,13 @@ def analyze_s3() -> list[Finding]:
     if not account_blocks_all:
         findings.append(
             Finding(
-                analyzer=NAME, check_id="DAT-020",
-                title="Account-level S3 Block Public Access is not fully on", severity="medium",
+                analyzer=NAME,
+                check_id="DAT-020",
+                title="Account-level S3 Block Public Access is not fully on",
+                severity="medium",
                 resource_id=f"account {account_id}",
-                detail="Off: " + ", ".join(f for f in BLOCK_FLAGS if account_block.get(f) is not True),
+                detail="Off: "
+                + ", ".join(f for f in BLOCK_FLAGS if account_block.get(f) is not True),
                 remediation="Turn on all four Block Public Access settings for the account, "
                 "unless a bucket must be public.",
             )
@@ -64,8 +67,12 @@ def _bucket_block(name: str) -> list[Finding]:
         return []
     return [
         Finding(
-            analyzer=NAME, check_id="DAT-003", title="S3 bucket Block Public Access is not fully on",
-            severity="high", resource_id=name, detail=f"Off: {', '.join(off)}",
+            analyzer=NAME,
+            check_id="DAT-003",
+            title="S3 bucket Block Public Access is not fully on",
+            severity="high",
+            resource_id=name,
+            detail=f"Off: {', '.join(off)}",
             remediation="Turn on Block Public Access for the bucket (or the account).",
         )
     ]
@@ -73,9 +80,11 @@ def _bucket_block(name: str) -> list[Finding]:
 
 def _bucket_encryption(name: str) -> list[Finding]:
     try:
-        rules = s3.get_bucket_encryption(Bucket=name).get(
-            "ServerSideEncryptionConfiguration", {}
-        ).get("Rules", [])
+        rules = (
+            s3.get_bucket_encryption(Bucket=name)
+            .get("ServerSideEncryptionConfiguration", {})
+            .get("Rules", [])
+        )
     except ClientError as error:
         code = error_code(error)
         if code != "ServerSideEncryptionConfigurationNotFoundError":
@@ -85,8 +94,11 @@ def _bucket_encryption(name: str) -> list[Finding]:
         return []
     return [
         Finding(
-            analyzer=NAME, check_id="DAT-002", title="S3 bucket has no default encryption",
-            severity="high", resource_id=name,
+            analyzer=NAME,
+            check_id="DAT-002",
+            title="S3 bucket has no default encryption",
+            severity="high",
+            resource_id=name,
             remediation="Set default encryption (SSE-S3 or SSE-KMS) on the bucket.",
         )
     ]

@@ -63,11 +63,22 @@ def severity_from_label(label: str | None) -> Severity:
 # network. A statement with one of them is not open to everyone, unless the value is itself a
 # wildcard (`*`, `0.0.0.0/0`).
 _OPEN_VALUES = frozenset({"*", "0.0.0.0/0", "::/0"})
-_SCOPING_KEYS = frozenset({
-    "aws:sourcearn", "aws:sourceaccount", "aws:sourceowner", "aws:principalorgid",
-    "aws:principalorgpaths", "aws:principalaccount", "aws:principalarn", "aws:sourcevpc",
-    "aws:sourcevpce", "aws:sourceip", "aws:userid", "aws:resourceorgid",
-})
+_SCOPING_KEYS = frozenset(
+    {
+        "aws:sourcearn",
+        "aws:sourceaccount",
+        "aws:sourceowner",
+        "aws:principalorgid",
+        "aws:principalorgpaths",
+        "aws:principalaccount",
+        "aws:principalarn",
+        "aws:sourcevpc",
+        "aws:sourcevpce",
+        "aws:sourceip",
+        "aws:userid",
+        "aws:resourceorgid",
+    }
+)
 
 
 def policy_document(raw: object) -> dict:
