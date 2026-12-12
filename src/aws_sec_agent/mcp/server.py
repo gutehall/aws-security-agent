@@ -23,7 +23,7 @@ AWS profile.
 
 - Call scan_account before you claim the account has no security findings. Do not judge \
 from memory or from the console.
-- Zero findings is not all clear. Read notes, analyzers_run, regions and warnings first: \
+- Zero findings is not all clear. Read notes, analyzersRun, analyzersFailed, regions and warnings first: \
 other regions were not scanned, and an analyzer that failed or does not exist checked nothing.
 - Cite resourceId, checkId and severity from the result for every finding you mention.
 - scan_account returns a short list. Call get_finding with an id for the detail, the \

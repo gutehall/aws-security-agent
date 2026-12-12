@@ -186,11 +186,19 @@ def test_compute_hits_and_misses():
                             instance("i-public", public="203.0.113.5"),
                             instance("i-v1", tokens="optional"),
                             instance("i-ok"),
+                            {
+                                "InstanceId": "i-no-imds",
+                                "MetadataOptions": {
+                                    "HttpTokens": "optional",
+                                    "HttpEndpoint": "disabled",
+                                },
+                            },
                         ]
                     }
                 ]
             },
         )
+        s["ec2"].add_response("get_instance_metadata_defaults", {"AccountLevel": {}})
         s["ec2"].add_response(
             "describe_launch_templates",
             {"LaunchTemplates": [{"LaunchTemplateId": "lt-v1"}, {"LaunchTemplateId": "lt-ok"}]},
@@ -217,6 +225,7 @@ def test_compute_hits_and_misses():
             {
                 "Functions": [
                     function("old", "python3.8"),
+                    function("node20", "nodejs20.x"),
                     function("leaky", "python3.13", {"DB_PASSWORD": "hunter2", "STAGE": "prod"}),
                     function("ok", "nodejs22.x", {"STAGE": "prod"}),
                 ]
@@ -261,10 +270,58 @@ def test_compute_hits_and_misses():
         ("CMP-008", "medium", "i-v1"),
         ("CMP-019", "medium", "lt-v1"),
         ("CMP-004", "high", "arn:fn:old"),
+        ("CMP-004", "high", "arn:fn:node20"),
         ("CMP-020", "medium", "arn:fn:leaky"),
         ("CMP-016", "medium", "arn:eks:old"),
         ("CMP-017", "high", "arn:eks:old"),
     ]
-    leaky = found[4]
+    leaky = found[5]
     assert leaky.detail == "Variable names: DB_PASSWORD"
     assert "hunter2" not in leaky.model_dump_json()
+
+
+def test_launch_template_uses_account_imds_default():
+    with stubs(("ec2", "lambda", "eks")) as (ctx, s):
+        s["ec2"].add_response("describe_instances", {"Reservations": []})
+        s["ec2"].add_response(
+            "get_instance_metadata_defaults", {"AccountLevel": {"HttpTokens": "required"}}
+        )
+        s["ec2"].add_response(
+            "describe_launch_templates",
+            {
+                "LaunchTemplates": [
+                    {"LaunchTemplateId": "lt-inherits"},
+                    {"LaunchTemplateId": "lt-optional"},
+                ]
+            },
+        )
+        s["ec2"].add_response(
+            "describe_launch_template_versions",
+            {
+                "LaunchTemplateVersions": [
+                    {"LaunchTemplateId": "lt-inherits", "LaunchTemplateData": {}}
+                ]
+            },
+            {"LaunchTemplateId": "lt-inherits", "Versions": ["$Default"]},
+        )
+        s["ec2"].add_response(
+            "describe_launch_template_versions",
+            {
+                "LaunchTemplateVersions": [
+                    {
+                        "LaunchTemplateId": "lt-optional",
+                        "LaunchTemplateData": {"MetadataOptions": {"HttpTokens": "optional"}},
+                    }
+                ]
+            },
+            {"LaunchTemplateId": "lt-optional", "Versions": ["$Default"]},
+        )
+        s["lambda"].add_response("list_functions", {"Functions": []})
+        s["eks"].add_response(
+            "describe_cluster_versions",
+            {"clusterVersions": []},
+            {"versionStatus": "STANDARD_SUPPORT"},
+        )
+        s["eks"].add_response("list_clusters", {"clusters": []})
+        found = run(ctx, analyze_compute)
+    assert checks(found) == [("CMP-019", "medium", "lt-optional")]

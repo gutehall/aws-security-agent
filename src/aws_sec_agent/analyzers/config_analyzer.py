@@ -73,6 +73,7 @@ def analyze_config() -> list[Finding]:
         findings.append(
             Finding(
                 analyzer=NAME,
+                source="config",
                 check_id="CFG-003",
                 title=f"{len(rest)} more Config rules have noncompliant resources",
                 severity="low",

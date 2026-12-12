@@ -24,8 +24,10 @@ DEPRECATED_RUNTIMES = frozenset(
         "python3.7",
         "python3.8",
         "python3.9",
+        "python3.10",
         "nodejs",
         "nodejs4.3",
+        "nodejs4.3-edge",
         "nodejs6.10",
         "nodejs8.10",
         "nodejs10.x",
@@ -33,6 +35,7 @@ DEPRECATED_RUNTIMES = frozenset(
         "nodejs14.x",
         "nodejs16.x",
         "nodejs18.x",
+        "nodejs20.x",
         "java8",
         "dotnetcore1.0",
         "dotnetcore2.0",
@@ -41,11 +44,13 @@ DEPRECATED_RUNTIMES = frozenset(
         "dotnet5.0",
         "dotnet6",
         "dotnet7",
+        "dotnet8",
         "ruby2.5",
         "ruby2.7",
         "ruby3.2",
         "go1.x",
         "provided",
+        "provided.al2",
     }
 )
 # Environment variable names that suggest a plaintext secret. Only names are read into the
@@ -86,7 +91,7 @@ def _instances() -> list[Finding]:
                             "balancer, a VPN or SSM Session Manager.",
                         )
                     )
-                if (instance.get("MetadataOptions") or {}).get("HttpTokens") != "required":
+                if _allows_imds_v1(instance.get("MetadataOptions") or {}):
                     findings.append(
                         Finding(
                             analyzer=NAME,
@@ -100,8 +105,15 @@ def _instances() -> list[Finding]:
     return findings
 
 
+def _allows_imds_v1(options: dict) -> bool:
+    """IMDSv1 is reachable: the metadata endpoint is on and tokens are not required."""
+    return options.get("HttpEndpoint") != "disabled" and options.get("HttpTokens") != "required"
+
+
 def _launch_templates() -> list[Finding]:
     findings = []
+    # A template that leaves an option unset gets the account-level default for the region.
+    defaults = ec2.get_instance_metadata_defaults().get("AccountLevel") or {}
     for page in ec2.get_paginator("describe_launch_templates").paginate():
         for template in page.get("LaunchTemplates", []):
             template_id = template["LaunchTemplateId"]
@@ -114,7 +126,11 @@ def _launch_templates() -> list[Finding]:
             ]
             for version in versions:
                 options = (version.get("LaunchTemplateData") or {}).get("MetadataOptions") or {}
-                if options.get("HttpTokens") != "required":
+                effective = {
+                    key: options.get(key) or defaults.get(key)
+                    for key in ("HttpEndpoint", "HttpTokens")
+                }
+                if _allows_imds_v1(effective):
                     findings.append(
                         Finding(
                             analyzer=NAME,

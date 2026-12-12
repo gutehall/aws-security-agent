@@ -1,7 +1,7 @@
 """Analyzer registry: which analyzers exist, loading them, and running them.
 
-The analyzer module contract is in the `aws_sec_agent.analyzers` docstring. The catalog is
-empty until the first analyzer lands; a scan then runs no analyzers and reports no findings.
+The analyzer module contract is in the `aws_sec_agent.analyzers` docstring. A scan runs every
+analyzer in BUILT_IN_ANALYZERS: global ones once, regional ones once per region.
 """
 
 from __future__ import annotations
@@ -56,7 +56,8 @@ BUILT_IN_ANALYZERS: Mapping[str, AnalyzerEntry] = {
         "global",
         "iam_analyzer",
         "analyze_iam",
-        "Inline policies, console users without MFA, roles without a permissions boundary.",
+        "Inline policies, full-admin inline policies, managed policies attached to users, "
+        "console users without MFA, roles without a permissions boundary.",
     ),
     "s3": AnalyzerEntry(
         "global",

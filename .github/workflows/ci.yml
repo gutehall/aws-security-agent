@@ -30,5 +30,7 @@ jobs:
         run: .venv/bin/pytest -q
       - name: Lint (ruff)
         run: .venv/bin/ruff check src tests scripts
+      - name: Format (ruff)
+        run: .venv/bin/ruff format --check src tests scripts
       - name: Type check (mypy)
         run: .venv/bin/mypy src
