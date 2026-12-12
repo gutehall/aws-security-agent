@@ -1,20 +1,27 @@
 # Publish a GitHub release, and the same version to PyPI, when a version tag is pushed.
 # The tag is pushed by hand (see CONTRIBUTING.md#releases); this workflow never creates or
 # moves a tag, and leaves an existing release alone.
+# Run it by hand (workflow_dispatch) with a released tag to publish that tag to PyPI only.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Released tag to publish to PyPI, such as v0.1.0"
+        required: true
 
 permissions: {}
 
 concurrency:
-  group: release-${{ github.ref_name }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   release:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -57,18 +64,33 @@ jobs:
   # Same tag, same commit. Trusted publishing: the id-token is minted only in this job.
   # Off until the repository variable PUBLISH_TO_PYPI is 'true', which needs a PyPI trusted
   # publisher registered for this repository, workflow and the pypi environment.
+  # On a tag push it runs after the release job created the release; by hand it runs alone,
+  # for a tag that already has a release.
   pypi:
     needs: release
-    if: needs.release.outputs.created == 'true' && vars.PUBLISH_TO_PYPI == 'true'
+    if: >-
+      !cancelled() && vars.PUBLISH_TO_PYPI == 'true' && (
+        (github.event_name == 'push' && needs.release.result == 'success'
+          && needs.release.outputs.created == 'true')
+        || (github.event_name == 'workflow_dispatch' && needs.release.result == 'skipped'))
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       contents: read
       id-token: write
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
     steps:
+      - name: Check the tag is a released version
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a version tag: $TAG"; exit 1; }
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null \
+            || { echo "$TAG has no GitHub release"; exit 1; }
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:

@@ -44,5 +44,5 @@ Releases come from `main` as a `vX.Y.Z` tag. Not every merge needs one.
   git push origin vX.Y.Z
   ```
 
-- **The `Release` workflow** (`.github/workflows/release.yml`) creates the GitHub release from the changelog section, after `scripts/release_notes.py` checks the tag. It never creates or moves a tag. The PyPI job runs only when the repository variable `PUBLISH_TO_PYPI` is `true`.
+- **The `Release` workflow** (`.github/workflows/release.yml`) creates the GitHub release from the changelog section, after `scripts/release_notes.py` checks the tag. It never creates or moves a tag. The PyPI job runs only when the repository variable `PUBLISH_TO_PYPI` is `true`, and uploads with PyPI trusted publishing from the `pypi` environment. To publish a tag that is already released, run the workflow by hand: `gh workflow run release.yml -f tag=vX.Y.Z`.
 - **Tags are immutable:** never force-push or move a tag.
