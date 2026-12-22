@@ -14,8 +14,8 @@ Needs Python 3.11 or newer. Releases are on [GitHub](https://github.com/gutehall
 
 ```bash
 pipx install aws-sec-agent                                               # isolated command
-pip install "aws-sec-agent==0.1.0"                                       # in a venv
-pip install "git+https://github.com/gutehall/aws-security-agent@v0.1.0"  # from the tag, without PyPI
+pip install "aws-sec-agent==1.0.0"                                       # in a venv
+pip install "git+https://github.com/gutehall/aws-security-agent@v1.0.0"  # from the tag, without PyPI
 ```
 
 ## Usage
