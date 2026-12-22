@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- JSON `schemaVersion` 2: findings from GuardDuty, Security Hub, Access Analyzer and Inspector carry `sourceId`, the service's own finding id, and it is part of their `id`. Several such findings on one resource no longer share an id, so their ids differ from v0.1.0.
+- `--regions` defaults to `AWS_REGION`, then `AWS_DEFAULT_REGION`, then the profile's region, else `eu-west-1`.
+- The `--out` and `--json` paths are checked before the scan: a missing parent directory is created, and an unwritable path exits 1 at once.
+- `s3` no longer checks bucket default encryption (DAT-002): S3 encrypts every bucket by default since January 2023. The policy drops `s3:GetEncryptionConfiguration`.
+
+### Added
+- `inspector2`: INS-001 (medium) when Inspector is not enabled in the region, read with `inspector2:BatchGetAccountStatus` (added to the policy).
+
+### Fixed
+- The MFA prompt works without `--profile` (an MFA profile from `AWS_PROFILE`, or the MCP server): botocore's own prompt no longer reads stdin.
+- An EKS cluster deleted during the scan is skipped instead of failing the `compute` analyzer.
+
 ## v0.1.0
 
 ### Added

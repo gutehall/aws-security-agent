@@ -18,7 +18,28 @@ FILTER = {
 }
 
 
+# Account states in which Inspector scans nothing.
+_OFF = ("DISABLED", "DISABLING", "SUSPENDED", "SUSPENDING")
+
+
 def analyze_inspector() -> list[Finding]:
+    # Without the status check, an account that never enabled Inspector shows up as an
+    # access denied warning. A real access denied on either call still raises.
+    accounts = inspector2.batch_get_account_status().get("accounts", [])
+    status = (accounts[0].get("state") or {}).get("status") if accounts else None
+    if status in _OFF:
+        return [
+            Finding(
+                analyzer=NAME,
+                source="inspector2",
+                check_id="INS-001",
+                title="Inspector is not enabled",
+                severity="medium",
+                resource_id="inspector2",
+                detail=f"Inspector account status is {status} in this region.",
+                remediation="Activate Amazon Inspector for EC2, ECR and Lambda scanning.",
+            )
+        ]
     findings: list[Finding] = []
     pages = inspector2.get_paginator("list_findings").paginate(
         filterCriteria=FILTER, PaginationConfig={"PageSize": 100}
@@ -44,6 +65,7 @@ def _finding(raw: dict) -> Finding:
         title=raw.get("title", ""),
         severity=severity_from_label(raw.get("severity")),
         resource_id=resources[0].get("id", ""),
+        source_id=raw.get("findingArn", ""),
         detail=raw.get("description", ""),
         remediation=" ".join(
             part for part in (remediation.get("text"), remediation.get("Url")) if part

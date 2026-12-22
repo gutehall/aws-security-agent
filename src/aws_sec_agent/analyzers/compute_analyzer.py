@@ -8,7 +8,7 @@ import re
 
 from botocore.exceptions import ClientError
 
-from aws_sec_agent.analyzers._shared import for_service
+from aws_sec_agent.analyzers._shared import error_code, for_service
 from aws_sec_agent.aws.scan_scope import regional_client
 from aws_sec_agent.models import Finding
 
@@ -201,7 +201,13 @@ def _clusters() -> list[Finding]:
     }
     for page in eks.get_paginator("list_clusters").paginate():
         for name in page.get("clusters", []):
-            cluster = eks.describe_cluster(name=name).get("cluster", {})
+            try:
+                cluster = eks.describe_cluster(name=name).get("cluster", {})
+            except ClientError as error:
+                # Deleted between list_clusters and describe_cluster: nothing left to check.
+                if error_code(error) == "ResourceNotFoundException":
+                    continue
+                raise
             arn = cluster.get("arn", name)
             vpc = cluster.get("resourcesVpcConfig") or {}
             if vpc.get("endpointPublicAccess") is True:

@@ -27,7 +27,6 @@ PREFIX: dict[str, str] = {"s3control": "s3control", "resourcegroupstaggingapi": 
 # API operations whose IAM action has another name.
 RENAME = {
     "s3:ListBuckets": "s3:ListAllMyBuckets",
-    "s3:GetBucketEncryption": "s3:GetEncryptionConfiguration",
     "s3:GetPublicAccessBlock": "s3:GetBucketPublicAccessBlock",
     "s3control:GetPublicAccessBlock": "s3:GetAccountPublicAccessBlock",
 }

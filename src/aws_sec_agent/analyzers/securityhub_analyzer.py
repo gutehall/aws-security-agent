@@ -82,6 +82,7 @@ def _finding(raw: dict) -> Finding:
         title=raw.get("Title", ""),
         severity=severity_from_label((raw.get("Severity") or {}).get("Label")),
         resource_id=resources[0].get("Id", raw.get("Id", "")),
+        source_id=raw.get("Id", ""),
         detail=raw.get("Description", ""),
         remediation=" ".join(
             part for part in (remediation.get("Text"), remediation.get("Url")) if part

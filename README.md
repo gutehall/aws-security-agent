@@ -30,7 +30,7 @@ aws-sec-agent --profile prod --no-llm --json report.json
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--profile` | default credential chain | AWS profile, including SSO, assume-role (with an MFA prompt) and `credential_process` profiles. Without it: environment variables, `AWS_PROFILE`, or the instance or container role. |
-| `--regions` | profile's `region`, else `eu-west-1` | Comma-separated regions. Regional analyzers run once per region; global analyzers (IAM, for example) run once per scan. |
+| `--regions` | `AWS_REGION`, then `AWS_DEFAULT_REGION`, then the profile's `region`, else `eu-west-1` | Comma-separated regions. Regional analyzers run once per region; global analyzers (IAM, for example) run once per scan. |
 | `--concurrency` | `4` | Analyzers run at once, max 32. |
 | `--out` | `aws-sec-report.html` | HTML report path. |
 | `--json <file>` | | Also write the result as JSON. |
@@ -51,7 +51,7 @@ The report is a single HTML file with inline CSS, no scripts and no external loa
 
 ### JSON
 
-`--json <file>` writes the same result as the HTML, model labels included. Fields are camelCase (`accountId`, `resourceId`, `checkId`, `bySeverity`, `topFixes`). `schemaVersion` changes when a field is renamed, removed or changes meaning. Each finding has an `id` that stays the same across scans for the same check, resource and region, so two runs can be compared. SARIF and ASFF export are not built yet; the JSON holds what they would need.
+`--json <file>` writes the same result as the HTML, model labels included. Fields are camelCase (`accountId`, `resourceId`, `checkId`, `bySeverity`, `topFixes`). `schemaVersion` changes when a field is renamed, removed or changes meaning. Each finding has an `id` that stays the same across scans for the same check, resource and region (and, for GuardDuty, Security Hub, Access Analyzer and Inspector findings, the same `sourceId`: that service's own finding id), so two runs can be compared. SARIF and ASFF export are not built yet; the JSON holds what they would need.
 
 ### Suppressing a finding
 
@@ -70,11 +70,11 @@ Global analyzers run once per scan; regional ones run once per region in `--regi
 | Analyzer | Scope | Checks |
 | --- | --- | --- |
 | `iam` | global | Inline policies on roles and users, inline policies that allow `*` on `*`, managed policies attached directly to users, console users without MFA, roles without a permissions boundary. AWS service roles are skipped. |
-| `s3` | global | Account and bucket Block Public Access, bucket default encryption. |
+| `s3` | global | Account and bucket Block Public Access. |
 | `account` | global | Root user without MFA or with access keys (critical), no or weak password policy (CIS: 14 characters, 24 reused), active access keys unused for 90 days or older than 90 days, attached customer-managed policies that allow `*` on `*`. Recent root sign-ins are not checked: that needs the credential report, which only a write can create. |
 | `cloudtrail` | regional | No trail logging the region (a multi-region or organization trail counts); log file validation off and no KMS encryption on trails homed in the region. |
 | `securityhub` | regional | Active, failed Security Hub findings (critical, high, medium); Security Hub not enabled. |
-| `inspector2` | regional | Active critical and high Inspector findings (EC2, ECR images, Lambda). |
+| `inspector2` | regional | Active critical and high Inspector findings (EC2, ECR images, Lambda); Inspector not enabled. |
 | `guardduty` | regional | No detector or a disabled detector (high); GuardDuty findings of severity 7 or more. |
 | `access-analyzer` | regional | No account or organization analyzer; active external-access findings with principal and resource. |
 | `config` | regional | No recorder or a stopped one; the 20 rules with the most noncompliant resources; the rest are named in one row. |

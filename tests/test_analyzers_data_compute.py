@@ -15,11 +15,6 @@ ALL_ON = {
     f: True
     for f in ("BlockPublicAcls", "IgnorePublicAcls", "BlockPublicPolicy", "RestrictPublicBuckets")
 }
-SSE = {
-    "ServerSideEncryptionConfiguration": {
-        "Rules": [{"ApplyServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}]
-    }
-}
 IDENTITY = {"Account": ACCOUNT, "Arn": f"arn:aws:iam::{ACCOUNT}:user/me", "UserId": "U"}
 
 
@@ -35,7 +30,6 @@ class TestS3:
                 "get_public_access_block", {"PublicAccessBlockConfiguration": ALL_ON}
             )
             s["s3"].add_response("list_buckets", {"Buckets": [{"Name": "b1"}]})
-            s["s3"].add_response("get_bucket_encryption", SSE, {"Bucket": "b1"})
             assert run(ctx, analyze_s3) == []
 
     def test_bucket_hits_and_unverified(self):
@@ -51,21 +45,14 @@ class TestS3:
             s["s3"].add_client_error(
                 "get_public_access_block", "NoSuchPublicAccessBlockConfiguration", "none"
             )
-            s["s3"].add_client_error(
-                "get_bucket_encryption", "ServerSideEncryptionConfigurationNotFoundError", "none"
-            )
             s["s3"].add_response(
                 "get_public_access_block", {"PublicAccessBlockConfiguration": ALL_ON}
             )
-            s["s3"].add_response("get_bucket_encryption", SSE)
             s["s3"].add_client_error("get_public_access_block", "AccessDenied", "policy")
-            s["s3"].add_client_error("get_bucket_encryption", "AccessDenied", "policy")
             found = run(ctx, analyze_s3)
         assert checks(found) == [
             ("DAT-020", "medium", f"account {ACCOUNT}"),
             ("DAT-003", "high", "open"),
-            ("DAT-002", "high", "open"),
-            ("DAT-019", "info", "locked"),
             ("DAT-019", "info", "locked"),
         ]
 
@@ -236,7 +223,7 @@ def test_compute_hits_and_misses():
             {"clusterVersions": [{"clusterVersion": "1.33"}, {"clusterVersion": "1.34"}]},
             {"versionStatus": "STANDARD_SUPPORT"},
         )
-        s["eks"].add_response("list_clusters", {"clusters": ["old", "private"]})
+        s["eks"].add_response("list_clusters", {"clusters": ["old", "gone", "private"]})
         s["eks"].add_response(
             "describe_cluster",
             {
@@ -251,6 +238,13 @@ def test_compute_hits_and_misses():
                 }
             },
             {"name": "old"},
+        )
+        # Deleted after list_clusters: skipped, the rest of the analyzer still runs.
+        s["eks"].add_client_error(
+            "describe_cluster",
+            "ResourceNotFoundException",
+            "gone",
+            expected_params={"name": "gone"},
         )
         s["eks"].add_response(
             "describe_cluster",

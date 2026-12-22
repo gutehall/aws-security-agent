@@ -89,7 +89,7 @@ def build_server() -> "MCPServer":
     Regions = Annotated[
         list[str] | None,
         Field(
-            description='Regions to scan, such as ["eu-west-1"]. Default: the profile\'s region, else eu-west-1.'
+            description='Regions to scan, such as ["eu-west-1"]. Default: AWS_REGION, AWS_DEFAULT_REGION, the profile\'s region, else eu-west-1.'
         ),
     ]  # noqa: E501
     Concurrency = Annotated[

@@ -48,6 +48,14 @@ class TestSecurityHub:
         ]
         assert found[0].remediation == "Fix it https://docs/s3.8"
 
+    def test_one_control_under_two_standards_keeps_two_ids(self):
+        other = {**hub_finding(1), "Id": "f-1-cis"}
+        with stubs(("securityhub",)) as (ctx, s):
+            s["securityhub"].add_response("get_findings", {"Findings": [hub_finding(1), other]})
+            found = run(ctx, analyze_securityhub)
+        assert found[0].resource_id == found[1].resource_id
+        assert found[0].id != found[1].id
+
     def test_not_enabled_is_a_finding(self):
         with stubs(("securityhub",)) as (ctx, s):
             s["securityhub"].add_client_error("get_findings", "InvalidAccessException", "no")
@@ -85,10 +93,37 @@ def test_inspector_maps_active_critical_and_high():
         "packageVulnerabilityDetails": {"vulnerabilityId": "CVE-2026-1", "source": "NVD"},
     }
     with stubs(("inspector2",)) as (ctx, s):
+        s["inspector2"].add_response("batch_get_account_status", inspector_status("ENABLED"))
         s["inspector2"].add_response("list_findings", {"findings": [raw]})
         found = run(ctx, analyze_inspector)
     assert checks(found) == [("CVE-2026-1", "critical", "i-1")]
     assert found[0].remediation == "Update openssl"
+
+
+def inspector_status(status: str) -> dict:
+    state = {"status": status, "errorCode": "ALREADY_ENABLED", "errorMessage": "ok"}
+    return {
+        "accounts": [
+            {
+                "accountId": ACCOUNT,
+                "state": state,
+                "resourceState": {"ec2": state, "ecr": state},
+            }
+        ]
+    }
+
+
+def test_inspector_not_enabled_is_a_finding():
+    with stubs(("inspector2",)) as (ctx, s):
+        s["inspector2"].add_response("batch_get_account_status", inspector_status("DISABLED"))
+        assert checks(run(ctx, analyze_inspector)) == [("INS-001", "medium", "inspector2")]
+
+
+def test_inspector_access_denied_raises_so_the_registry_warns():
+    with stubs(("inspector2",)) as (ctx, s):
+        s["inspector2"].add_client_error("batch_get_account_status", "AccessDeniedException", "no")
+        with pytest.raises(ClientError):
+            run(ctx, analyze_inspector)
 
 
 class TestGuardDuty:
@@ -123,13 +158,17 @@ class TestGuardDuty:
         with stubs(("guardduty",)) as (ctx, s):
             s["guardduty"].add_response("list_detectors", {"DetectorIds": ["d1"]})
             s["guardduty"].add_response("get_detector", {"ServiceRole": "r", "Status": "ENABLED"})
-            s["guardduty"].add_response("list_findings", {"FindingIds": ["g1"]})
+            s["guardduty"].add_response("list_findings", {"FindingIds": ["g1", "g2"]})
             s["guardduty"].add_response(
-                "get_findings", {"Findings": [finding]}, {"DetectorId": "d1", "FindingIds": ["g1"]}
+                "get_findings",
+                {"Findings": [finding, {**finding, "Id": "g2"}]},
+                {"DetectorId": "d1", "FindingIds": ["g1", "g2"]},
             )
             found = run(ctx, analyze_guardduty)
-        assert checks(found) == [("SEC-010", "high", "i-9")]
+        assert checks(found) == [("SEC-010", "high", "i-9"), ("SEC-010", "high", "i-9")]
         assert "guardduty_finding-types" in found[0].remediation
+        # Two findings on one instance keep apart: each id includes the GuardDuty finding id.
+        assert found[0].id != found[1].id
 
 
 class TestAccessAnalyzer:

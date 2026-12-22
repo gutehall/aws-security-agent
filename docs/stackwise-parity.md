@@ -61,7 +61,7 @@ aws-sec-agent replaces StackWise for security scanning. This list maps each secu
 | StackWise | Status | aws-sec-agent |
 | --- | --- | --- |
 | DAT-001 S3 versioning off | Deferred | Recovery, not exposure. |
-| DAT-002 S3 no default encryption | Covered | `s3` DAT-002 |
+| DAT-002 S3 no default encryption | Dropped | Since January 2023 S3 encrypts every bucket with SSE-S3 by default, so the check cannot fire. |
 | DAT-003 S3 public access block off | Covered | `s3` DAT-003: all four settings, and only when the account-level block is not fully on (DAT-020). |
 | DAT-004 S3 no lifecycle policy | Out of scope | Cost. |
 | DAT-005 RDS single-AZ | Deferred | Resilience. |

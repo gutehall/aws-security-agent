@@ -133,6 +133,7 @@
       "Sid": "ReadInspector",
       "Effect": "Allow",
       "Action": [
+        "inspector2:BatchGetAccountStatus",
         "inspector2:ListFindings"
       ],
       "Resource": "*"
@@ -175,7 +176,6 @@
       "Action": [
         "s3:GetAccountPublicAccessBlock",
         "s3:GetBucketPublicAccessBlock",
-        "s3:GetEncryptionConfiguration",
         "s3:ListAllMyBuckets"
       ],
       "Resource": "*"
