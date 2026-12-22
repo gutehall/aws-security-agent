@@ -83,7 +83,7 @@ def build_server() -> "MCPServer":
     Profile = Annotated[
         str | None,
         Field(
-            description="AWS profile from the shared config. Default: AWS_PROFILE or the default credential chain."
+            description="AWS profile from the shared config. Default: AWS_PROFILE or the default credential chain. When AWS_SEC_AGENT_PROFILES is set, only the profiles it lists."
         ),
     ]  # noqa: E501
     Regions = Annotated[

@@ -54,6 +54,8 @@ class TestParse:
             (["--regions", "nowhere"], "--regions: not a region name: nowhere"),
             (["--regions", " , "], "--regions needs at least one region"),
             (["--profile", " "], "--profile needs a name"),
+            (["--out", ""], "--out needs a file path"),
+            (["--json", " "], "--json needs a file path"),
             (["--concurrency", "0"], "--concurrency must be a positive whole number, got 0"),
             (["--concurrency", "33"], "--concurrency must be at most 32, got 33"),
             (["--days", "7"], "Unknown option '--days'"),

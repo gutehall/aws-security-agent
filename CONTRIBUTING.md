@@ -11,7 +11,7 @@ python -m venv .venv
 
 ## Checks
 
-CI runs these on Python 3.11 and 3.12. Run them before you open a pull request:
+CI runs these on Python 3.11, 3.12, 3.13 and 3.14. Run them before you open a pull request:
 
 ```sh
 .venv/bin/pytest -q

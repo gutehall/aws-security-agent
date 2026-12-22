@@ -8,6 +8,7 @@ A scan here is read-only like the CLI's and writes no report file.
 
 from __future__ import annotations
 
+import os
 import threading
 from collections.abc import Callable
 from typing import Any
@@ -68,6 +69,17 @@ class ScanCancelled(BaseException):
     A BaseException, so an analyzer's `except Exception` cannot catch it and carry on."""
 
 
+# Comma-separated profiles the MCP caller may name. Unset: any profile in the shared config.
+PROFILES_ENV = "AWS_SEC_AGENT_PROFILES"
+
+
+def _allowed_profiles() -> set[str] | None:
+    raw = os.environ.get(PROFILES_ENV)
+    if raw is None:
+        return None
+    return {p.strip() for p in raw.split(",") if p.strip()}
+
+
 def _validate(
     profile: str | None, regions: list[str] | None, concurrency: int, limit: int
 ) -> tuple[str | None, tuple[str, ...]]:
@@ -76,6 +88,13 @@ def _validate(
         profile = profile.strip()
         if not profile:
             raise ToolError("profile needs a name, or leave it out for the default chain")
+        # The caller is a model: text in its context could name any profile the user has.
+        allowed = _allowed_profiles()
+        if allowed is not None and profile not in allowed:
+            raise ToolError(
+                f"profile {profile!r} is not in {PROFILES_ENV}; "
+                f"allowed: {', '.join(sorted(allowed)) or 'none'}"
+            )
     cleaned: tuple[str, ...] = ()
     if regions is not None:
         cleaned = tuple(dict.fromkeys(r.strip() for r in regions if r.strip()))

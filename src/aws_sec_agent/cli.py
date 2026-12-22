@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NoReturn
@@ -217,8 +218,8 @@ def parse_cli(argv: Sequence[str]) -> CliOptions | None:
     concurrency = _positive_int(
         "--concurrency", _str_value(values, "concurrency"), DEFAULT_CONCURRENCY, MAX_CONCURRENCY
     )
-    out = _trim(_str_value(values, "out") or "") or DEFAULT_OUT
-    json_path = _trim(_str_value(values, "json") or "") or None
+    out = _path_value(values, "out") or DEFAULT_OUT
+    json_path = _path_value(values, "json")
     return CliOptions(
         profile=profile,
         regions=list(dict.fromkeys(regions)) if regions is not None else None,
@@ -228,6 +229,18 @@ def parse_cli(argv: Sequence[str]) -> CliOptions | None:
         open=values.get("open") is True,
         no_llm=values.get("no-llm") is True,
     )
+
+
+def _path_value(values: dict[str, str | bool], name: str) -> str | None:
+    """The trimmed path given for --name, None when the flag is absent. An empty value is a
+    usage error, as for --profile and --regions."""
+    raw = _str_value(values, name)
+    if raw is None:
+        return None
+    path = _trim(raw)
+    if not path:
+        raise UsageError(f"--{name} needs a file path")
+    return path
 
 
 def _positive_int(flag: str, raw: str | None, fallback: int, max_: int = _MAX_SAFE_INTEGER) -> int:
@@ -395,9 +408,9 @@ def main(argv: Sequence[str]) -> int:
 def _scan(options: CliOptions) -> int:
     from botocore.exceptions import BotoCoreError
 
-    from aws_sec_agent.aws.context import ScanContext, default_regions
+    from aws_sec_agent.aws.context import default_regions
     from aws_sec_agent.report import render_html, render_json
-    from aws_sec_agent.scan import ScanRequest, caller_account, run_pipeline
+    from aws_sec_agent.scan import ScanRequest, caller_account, run_pipeline, scan_context
 
     # Check the output paths first: a scan takes minutes, and a failed write would lose it.
     try:
@@ -417,30 +430,30 @@ def _scan(options: CliOptions) -> int:
         concurrency=options.concurrency,
         use_llm=not options.no_llm,
     )
-    try:
-        ctx = ScanContext(profile=options.profile, region=regions[0])
-    except BotoCoreError as error:  # ProfileNotFound and friends, when the session is built
-        sys.stderr.write(f"Could not use the AWS profile: {error}\n")
-        return 1
-    progress = Progress()
-    try:
-        progress.info(
-            f"Profile: {options.profile or 'default credential chain'} · "
-            f"regions: {', '.join(regions)}"
-        )
+    with ExitStack() as stack:
         try:
-            account_id = caller_account(ctx)
-        except Exception as error:
-            sys.stderr.write(
-                f"Could not read the account id (sts:GetCallerIdentity): "
-                f"{_error_name(error)}: {error}\n"
-                "Check the profile's credentials (for SSO: aws sso login).\n"
-            )
+            ctx = stack.enter_context(scan_context(options.profile, regions[0]))
+        except BotoCoreError as error:  # ProfileNotFound and friends, when the session is built
+            sys.stderr.write(f"Could not use the AWS profile: {error}\n")
             return 1
-        data = run_pipeline(ctx, request, account_id, on_step=progress.start)
-    finally:
-        progress.stop()
-        ctx.destroy()
+        progress = Progress()
+        try:
+            progress.info(
+                f"Profile: {options.profile or 'default credential chain'} · "
+                f"regions: {', '.join(regions)}"
+            )
+            try:
+                account_id = caller_account(ctx)
+            except Exception as error:
+                sys.stderr.write(
+                    f"Could not read the account id (sts:GetCallerIdentity): "
+                    f"{_error_name(error)}: {error}\n"
+                    "Check the profile's credentials (for SSO: aws sso login).\n"
+                )
+                return 1
+            data = run_pipeline(ctx, request, account_id, on_step=progress.start)
+        finally:
+            progress.stop()
 
     Path(html_path).write_text(render_html(data), encoding="utf-8")
     if json_path:

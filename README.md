@@ -61,7 +61,7 @@ Tag a resource with `aws-sec-agent:suppress`, with the reason as the value (`aws
 
 A self-hosted Ollama can label each finding **confirm**, **false positive** or **unsure**, with a one-line reason. Labels appear in the HTML and the JSON. The model never changes, adds or drops a finding, and never changes a severity or a count; treat a label as a hint.
 
-The review runs when Ollama answers at `OLLAMA_HOST` (default `http://localhost:11434`) and has a model pulled, using `OLLAMA_MODEL` or else the first chat model it lists. Findings are sent only to that host; set `OLLAMA_HOST` to a remote machine only if you trust it with them. Up to 100 findings are labelled, highest severity first; suppressed findings are not sent. If no server answers or a call fails, the scan still succeeds and the report's LLM line says what happened. `LLM_TIMEOUT_S` (default 300) limits the whole review; batches not done by then stay unlabelled. Pass `--no-llm` to turn the review off. Finding text comes from your account: the prompt marks it as data, and only labels for known findings are kept.
+The review runs when Ollama answers at `OLLAMA_HOST` (default `http://localhost:11434`) and has a model pulled, using `OLLAMA_MODEL` or else the first chat model it lists. Findings are sent only to that host; set `OLLAMA_HOST` to a remote machine only if you trust it with them. A non-local host is logged as a warning and named in the report's LLM line. A local host (`localhost`, `127.0.0.1`, `::1`) is reached directly, never through `HTTP_PROXY`. Up to 100 findings are labelled, highest severity first; suppressed findings are not sent. If no server answers or a call fails, the scan still succeeds and the report's LLM line says what happened. `LLM_TIMEOUT_S` (default 300) limits the whole review; batches not done by then stay unlabelled. Pass `--no-llm` to turn the review off. Finding text comes from your account: the prompt marks it as data, and only labels for known findings are kept.
 
 ## Analyzers
 
@@ -101,6 +101,8 @@ aws iam create-policy --policy-name aws-sec-agent-read-only \
 ## Editors (MCP)
 
 `aws-sec-agent-mcp` is a local stdio MCP server for editors such as Cursor, Kiro, Claude Code and VS Code. Install it with the `mcp` extra, `pipx install "aws-sec-agent[mcp]"` or `pip install "aws-sec-agent[mcp]"`, and point your editor at the `aws-sec-agent-mcp` command. It offers four read-only tools: `scan_account` (the same scan as the CLI, without a report file; model labels off unless asked), `get_finding` (one finding of the last scan in full), `get_analyzer` and `list_analyzers`. It cannot prompt for an MFA code, so refresh credentials before you use it.
+
+The model in your editor chooses the `profile` argument, so text in its context could ask for a scan of any account your AWS config reaches. Set `AWS_SEC_AGENT_PROFILES` in the server's environment to a comma-separated list (`dev,staging`) to refuse every other profile; the default credential chain stays allowed. Unset, any profile is accepted.
 
 ## Limitations
 
