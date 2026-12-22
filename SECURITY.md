@@ -31,7 +31,7 @@ In scope:
 - **Policy gaps.** The policy grants an action the scan does not call and the README does not document, or the read-only checks in `tests/test_readonly.py` and `tests/test_policy.py` can be bypassed.
 - **Credential and secret handling.** Credentials, tokens, secret values or Lambda environment values leak into the terminal, logs, the HTML or JSON report, or a model prompt. A role is assumed, or another account is scanned without its own profile.
 - **The report.** Account data in the HTML report can run script, or the report loads something from outside the file.
-- **The model and the MCP server.** Account data sent to the model can change findings, severities or counts. The model is reached at an address other than the one you configured. The MCP server lets an editor do more than a read-only scan.
+- **The model and the MCP server.** Account data sent to the model can change findings, severities or counts. The model is reached at an address other than the one you configured. The MCP server lets an editor do more than a read-only scan, or scan a profile that `AWS_SEC_AGENT_PROFILES` does not list. (Without that setting, the editor's model can name any profile in your AWS config; that is documented, not a vulnerability.)
 - **Supply chain.** The release workflow, the published package, or how dependencies are declared in `pyproject.toml`.
 
 Out of scope:

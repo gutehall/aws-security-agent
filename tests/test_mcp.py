@@ -41,6 +41,20 @@ def test_scan_account_rejects_bad_arguments(kwargs, message):
         tools.scan_account(tools.ScanState(), **kwargs)
 
 
+def test_profile_allowlist(monkeypatch):
+    monkeypatch.setenv("AWS_SEC_AGENT_PROFILES", "dev, prod")
+    with pytest.raises(
+        tools.ToolError, match=r"'other' is not in AWS_SEC_AGENT_PROFILES; allowed: dev, prod"
+    ):
+        tools.scan_account(tools.ScanState(), profile="other")
+    assert tools._validate(" prod ", None, 1, 1) == ("prod", ())
+    # The default credential chain is the server's own setting, not the caller's choice.
+    assert tools._validate(None, None, 1, 1) == (None, ())
+    monkeypatch.setenv("AWS_SEC_AGENT_PROFILES", "")
+    with pytest.raises(tools.ToolError, match="allowed: none"):
+        tools._validate("dev", None, 1, 1)
+
+
 def test_scan_account_reports_sts_errors_as_tool_errors(monkeypatch):
     stub_sts(monkeypatch, error="ExpiredToken")
     with pytest.raises(tools.ToolError, match="sts:GetCallerIdentity failed: ExpiredToken"):

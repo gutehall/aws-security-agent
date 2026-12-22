@@ -1,5 +1,6 @@
 import json
 import urllib.error
+import urllib.request
 
 import pytest
 
@@ -107,6 +108,40 @@ def test_ollama_host_and_model_from_env(monkeypatch):
     client = llm.OllamaClient(env={"OLLAMA_HOST": "gpu-box:11434", "OLLAMA_MODEL": "qwen3:14b"})
     assert client.host == "http://gpu-box:11434" and client.model() == "qwen3:14b"
     assert llm.OllamaClient(env={"OLLAMA_HOST": "http://x:1"}).model() == llm.DEFAULT_MODEL
+
+
+@pytest.mark.parametrize(
+    ("url", "loopback"),
+    [
+        ("http://localhost:11434", True),
+        ("http://127.0.0.1:11434", True),
+        ("http://127.1.2.3", True),
+        ("http://[::1]:11434", True),
+        ("http://gpu-box:11434", False),
+        ("http://10.0.0.5:11434", False),
+        ("https://ollama.example.com", False),
+    ],
+)
+def test_is_loopback(url, loopback):
+    assert llm.is_loopback(url) is loopback
+
+
+def test_loopback_bypasses_the_proxy(monkeypatch):
+    monkeypatch.setenv("HTTP_PROXY", "http://proxy.invalid:3128")
+    assert llm._opener("http://localhost:11434/api/tags") == llm._DIRECT.open
+    assert llm._opener("http://gpu-box:11434/api/tags") is urllib.request.urlopen
+    assert not any(
+        isinstance(h, urllib.request.ProxyHandler) and h.proxies for h in llm._DIRECT.handlers
+    )
+
+
+def test_a_non_local_host_is_named_in_the_line_and_logged(monkeypatch, caplog):
+    monkeypatch.setattr(llm, "_http", FakeOllama(verdicts))
+    client = llm.OllamaClient(env={"OLLAMA_HOST": "gpu-box:11434", "OLLAMA_MODEL": "m"})
+    with caplog.at_level("WARNING", logger="aws_sec_agent.llm"):
+        _, summary = llm.review(FINDINGS, use_llm=True, client=client)
+    assert summary.line.endswith("; model server http://gpu-box:11434 is not local")
+    assert "Model server http://gpu-box:11434 is not local" in caplog.text
 
 
 def test_suppressed_findings_are_not_sent(monkeypatch):

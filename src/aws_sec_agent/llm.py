@@ -9,12 +9,14 @@ prompt marks it as data, and only labels for known finding ids are kept.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
 import math
 import os
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Literal
@@ -63,14 +65,34 @@ class LlmError(RuntimeError):
     """The model server did not answer usefully."""
 
 
+# A loopback Ollama is reached directly: HTTP_PROXY without NO_PROXY would send it elsewhere.
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def is_loopback(url: str) -> bool:
+    """True when the URL's host is this machine (localhost, 127.0.0.0/8, ::1)."""
+    host = urllib.parse.urlsplit(url).hostname or ""
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 def _http(method: str, url: str, body: Any, timeout: float) -> Any:
     """One JSON request with the standard library. Raises on any failure."""
     data = json.dumps(body).encode() if body is not None else None
     request = urllib.request.Request(
         url, data=data, method=method, headers={"Content-Type": "application/json"}
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
+    with _opener(url)(request, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8"))
+
+
+def _opener(url: str) -> Callable[..., Any]:
+    """Loopback hosts bypass HTTP_PROXY; other hosts use the environment's proxy settings."""
+    return _DIRECT.open if is_loopback(url) else urllib.request.urlopen
 
 
 def _timeout(env: Mapping[str, str]) -> float:
@@ -233,6 +255,12 @@ def review(
             line="LLM: no model server answered (start Ollama or set OLLAMA_HOST); "
             "findings are unlabelled",
         )
+    # Resource ids and finding details leave the machine for a non-local host: say so.
+    remote = "" if is_loopback(client.host) else f"; model server {client.host} is not local"
+    if remote:
+        logger.warning(
+            "Model server %s is not local: findings sent for labels go there", client.host
+        )
     ranked = sorted(active, key=lambda f: SEVERITIES.index(f.severity))
     batches = [ranked[i : i + BATCH_SIZE] for i in range(0, len(ranked), BATCH_SIZE)]
     batches = batches[:MAX_BATCHES]
@@ -275,7 +303,7 @@ def review(
         return out, LlmSummary(
             status="failed",
             model=model,
-            line=f"LLM: {model} did not answer usefully; findings are unlabelled",
+            line=f"LLM: {model} did not answer usefully; findings are unlabelled{remote}",
         )
     out = [f.model_copy(update={"label": labels[f.id]}) if f.id in labels else f for f in out]
     status: Literal["ok", "partial"] = "partial" if failed or len(labels) < len(active) else "ok"
@@ -283,5 +311,5 @@ def review(
         status=status,
         model=model,
         labelled=len(labels),
-        line=f"LLM: {model} labelled {len(labels)} of {len(active)} findings",
+        line=f"LLM: {model} labelled {len(labels)} of {len(active)} findings{remote}",
     )
