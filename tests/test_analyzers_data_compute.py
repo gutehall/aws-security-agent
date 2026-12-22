@@ -121,7 +121,21 @@ def test_data_store_hits_and_misses():
             "describe_replication_groups",
             {
                 "ReplicationGroups": [
-                    {"ReplicationGroupId": "rg", "ARN": "arn:rg", "AtRestEncryptionEnabled": False}
+                    {"ReplicationGroupId": "rg", "ARN": "arn:rg", "AtRestEncryptionEnabled": False},
+                    {
+                        "ReplicationGroupId": "rg-mixed",
+                        "ARN": "arn:rg-mixed",
+                        "AtRestEncryptionEnabled": True,
+                        "TransitEncryptionEnabled": True,
+                        "TransitEncryptionMode": "preferred",
+                    },
+                    {
+                        "ReplicationGroupId": "rg-ok",
+                        "ARN": "arn:rg-ok",
+                        "AtRestEncryptionEnabled": True,
+                        "TransitEncryptionEnabled": True,
+                        "TransitEncryptionMode": "required",
+                    },
                 ]
             },
         )
@@ -135,6 +149,7 @@ def test_data_store_hits_and_misses():
                         "CacheClusterId": "mc-ok",
                         "ARN": "arn:mc-ok",
                         "AtRestEncryptionEnabled": True,
+                        "TransitEncryptionEnabled": True,
                     },
                 ]
             },
@@ -146,8 +161,12 @@ def test_data_store_hits_and_misses():
         ("DAT-010", "high", "arn:cl:aurora"),
         ("DAT-014", "high", "arn:fs:fs-plain"),
         ("DAT-018", "high", "arn:rg"),
+        ("DAT-027", "medium", "arn:rg"),
+        ("DAT-027", "medium", "arn:rg-mixed"),
         ("DAT-017", "high", "arn:mc"),
+        ("DAT-027", "medium", "arn:mc"),
     ]
+    assert "preferred" in found[6].detail
 
 
 def test_compute_hits_and_misses():

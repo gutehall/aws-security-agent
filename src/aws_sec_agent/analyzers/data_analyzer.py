@@ -1,5 +1,6 @@
-"""Data stores at rest and exposure (StackWise DAT-006, 007, 010, 014, 017, 018): RDS,
-EFS and ElastiCache."""
+"""Data stores at rest and exposure (StackWise DAT-006, 007, 010, 014, 017, 018, plus DAT-027):
+RDS, EFS and ElastiCache, including ElastiCache in-transit encryption. ElastiCache Serverless
+needs no check: it always encrypts at rest and in transit."""
 
 from __future__ import annotations
 
@@ -100,6 +101,10 @@ def _elasticache() -> list[Finding]:
                         remediation=_ENCRYPT + "replication group.",
                     )
                 )
+            if not _encrypted_in_transit(group):
+                findings.append(
+                    _no_transit(group.get("ARN", group.get("ReplicationGroupId", "")), group)
+                )
     for page in elasticache.get_paginator("describe_cache_clusters").paginate():
         for cluster in page.get("CacheClusters", []):
             # Members of a replication group are covered by DAT-018.
@@ -116,4 +121,32 @@ def _elasticache() -> list[Finding]:
                         remediation=_ENCRYPT + "cluster.",
                     )
                 )
+            if not _encrypted_in_transit(cluster):
+                findings.append(
+                    _no_transit(cluster.get("ARN", cluster.get("CacheClusterId", "")), cluster)
+                )
     return findings
+
+
+def _encrypted_in_transit(cache: dict) -> bool:
+    """TLS is on and required: mode `preferred` still accepts plain connections."""
+    return (
+        cache.get("TransitEncryptionEnabled") is True
+        and cache.get("TransitEncryptionMode") != "preferred"
+    )
+
+
+def _no_transit(resource_id: str, cache: dict) -> Finding:
+    mode = cache.get("TransitEncryptionMode")
+    return Finding(
+        analyzer=NAME,
+        check_id="DAT-027",
+        title="ElastiCache does not require encryption in transit",
+        severity="medium",
+        resource_id=resource_id,
+        detail="Transit encryption mode is preferred: plain connections are still accepted."
+        if mode == "preferred"
+        else "Transit encryption is off.",
+        remediation="Turn on in-transit encryption in required mode. Valkey and Redis OSS 7+ "
+        "can change it in place; Memcached (1.6.12+) and older Redis need a new cluster.",
+    )

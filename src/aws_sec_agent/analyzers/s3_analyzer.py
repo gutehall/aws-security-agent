@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from botocore.exceptions import ClientError
 
-from aws_sec_agent.analyzers._shared import error_code, unverified
+from aws_sec_agent.analyzers._shared import error_code, per_resource, unverified
 from aws_sec_agent.aws.scan_scope import global_client
 from aws_sec_agent.models import Finding
 
@@ -47,11 +47,14 @@ def analyze_s3() -> list[Finding]:
             )
         )
 
-    for page in s3.get_paginator("list_buckets").paginate():
-        for bucket in page.get("Buckets", []):
-            name = bucket["Name"]
-            if not account_blocks_all:
-                findings.extend(_bucket_block(name))
+    names = [
+        bucket["Name"]
+        for page in s3.get_paginator("list_buckets").paginate()
+        for bucket in page.get("Buckets", [])
+    ]
+    if not account_blocks_all:
+        for bucket_findings in per_resource(names, _bucket_block):
+            findings.extend(bucket_findings)
     return findings
 
 

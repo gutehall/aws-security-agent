@@ -174,7 +174,7 @@ def _admin_policies() -> list[Finding]:
                         severity="high",
                         resource_id=policy.get("Arn", policy.get("PolicyName", "")),
                         service="iam",
-                        detail=f"Allows * on *; attached {policy['AttachmentCount']} times.",
+                        detail=f"Allows every action on every resource; attached {policy['AttachmentCount']} times.",
                         remediation="Limit the policy to the actions and resources it is for; keep "
                         "admin access to a few break-glass roles.",
                     )

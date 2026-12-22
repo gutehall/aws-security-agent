@@ -1,30 +1,44 @@
-"""IAM hygiene (StackWise SEC-001..004, SEC-011, SEC-012, plus SEC-020 and SEC-021): inline
-policies, console users without MFA, roles without a permissions boundary, inline policies
-that grant full admin, and users with managed policies attached directly. Global: runs once
-per scan."""
+"""IAM hygiene (StackWise SEC-001..004, SEC-011, SEC-012, plus SEC-020, SEC-021 and SEC-023):
+inline policies, console users without MFA, roles without a permissions boundary, inline
+policies on users, roles and groups that grant full admin, users with managed policies attached
+directly, and AdministratorAccess attached to a user, role or group. Global: runs once per
+scan."""
 
 from __future__ import annotations
 
 from botocore.exceptions import ClientError
 
-from aws_sec_agent.analyzers._shared import error_code, grants_full_admin, unverified
+from aws_sec_agent.analyzers._shared import (
+    MAX_FINDINGS,
+    error_code,
+    grants_full_admin,
+    truncated,
+    unverified,
+)
 from aws_sec_agent.aws.scan_scope import global_client
-from aws_sec_agent.models import Finding
+from aws_sec_agent.models import SEVERITIES, Finding
 
 iam = global_client("iam")
 
 NAME = "iam"
 # Roles AWS creates and manages; their policies are not the account's to change.
 SERVICE_ROLE_PATHS = ("/aws-service-role/", "/aws-reserved/")
+ADMINISTRATOR_ACCESS = "arn:aws:iam::aws:policy/AdministratorAccess"
 
 
 def analyze_iam() -> list[Finding]:
     findings: list[Finding] = []
-    pages = iam.get_paginator("get_account_authorization_details").paginate(Filter=["User", "Role"])
+    pages = iam.get_paginator("get_account_authorization_details").paginate(
+        Filter=["User", "Role", "Group"]
+    )
     for page in pages:
         for role in page.get("RoleDetailList", []):
             if not role.get("Path", "/").startswith(SERVICE_ROLE_PATHS):
                 findings.extend(_role(role))
+        for group in page.get("GroupDetailList", []):
+            arn = group.get("Arn", group.get("GroupName", ""))
+            findings += _admin(arn, "group", group.get("GroupPolicyList") or [])
+            findings += _administrator_access(arn, "group", group)
         for user in page.get("UserDetailList", []):
             findings.extend(_user_policies(user))
             name = user["UserName"]
@@ -36,7 +50,36 @@ def analyze_iam() -> list[Finding]:
                 findings.append(
                     unverified(NAME, "SEC-012", user.get("Arn", name), "the user's MFA", str(error))
                 )
-    return findings
+    return _capped(findings)
+
+
+def _capped(findings: list[Finding]) -> list[Finding]:
+    """At most MAX_FINDINGS, the most severe first, so a large account's SEC-004 rows cannot
+    push out admin and MFA findings."""
+    if len(findings) <= MAX_FINDINGS:
+        return findings
+    ranked = sorted(findings, key=lambda f: SEVERITIES.index(f.severity))
+    return [*ranked[:MAX_FINDINGS], truncated(NAME, "SEC-000", "IAM findings")]
+
+
+def _administrator_access(arn: str, kind: str, principal: dict) -> list[Finding]:
+    """SEC-023 when the AWS-managed AdministratorAccess policy is attached."""
+    attached = {p.get("PolicyArn") for p in principal.get("AttachedManagedPolicies") or []}
+    if ADMINISTRATOR_ACCESS not in attached:
+        return []
+    return [
+        Finding(
+            analyzer=NAME,
+            check_id="SEC-023",
+            title=f"AdministratorAccess is attached to an IAM {kind}",
+            # A role is assumed for a session; a user or group member holds long-lived access.
+            severity="medium" if kind == "role" else "high",
+            resource_id=arn,
+            detail=f"Attached: {ADMINISTRATOR_ACCESS}",
+            remediation="Grant only the actions and resources the principal needs; keep admin "
+            "access to a few break-glass roles.",
+        )
+    ]
 
 
 def _admin(arn: str, kind: str, inline: list[dict]) -> list[Finding]:
@@ -51,7 +94,7 @@ def _admin(arn: str, kind: str, inline: list[dict]) -> list[Finding]:
             title=f"IAM {kind} has a full-admin inline policy",
             severity="high",
             resource_id=arn,
-            detail=f"Allows * on *: {', '.join(names)}",
+            detail=f"Allows every action on every resource: {', '.join(names)}",
             remediation="Grant only the actions and resources the principal needs.",
         )
     ]
@@ -60,6 +103,7 @@ def _admin(arn: str, kind: str, inline: list[dict]) -> list[Finding]:
 def _role(role: dict) -> list[Finding]:
     arn = role.get("Arn", role.get("RoleName", ""))
     out = _admin(arn, "role", role.get("RolePolicyList") or [])
+    out += _administrator_access(arn, "role", role)
     inline = [p.get("PolicyName", "") for p in role.get("RolePolicyList") or []]
     if inline:
         out.append(
@@ -90,6 +134,7 @@ def _role(role: dict) -> list[Finding]:
 def _user_policies(user: dict) -> list[Finding]:
     arn = user.get("Arn", user.get("UserName", ""))
     out = _admin(arn, "user", user.get("UserPolicyList") or [])
+    out += _administrator_access(arn, "user", user)
     attached = [p.get("PolicyName", "") for p in user.get("AttachedManagedPolicies") or []]
     if attached:
         out.append(

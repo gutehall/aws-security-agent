@@ -73,6 +73,69 @@ class TestPolicyHelpers:
         }
         assert public_actions(any_ip) == ["sqs:SendMessage"]
 
+    @pytest.mark.parametrize(
+        ("operator", "public"),
+        [
+            ("StringEquals", False),
+            ("StringLike", False),
+            ("ArnLike", False),
+            ("ForAnyValue:StringEquals", False),
+            ("StringNotEquals", True),
+            ("StringNotLike", True),
+            ("ArnNotEquals", True),
+            ("StringEqualsIfExists", True),
+            ("ForAllValues:StringEquals", True),
+        ],
+    )
+    def test_only_positive_operators_scope_a_wildcard_principal(self, operator, public):
+        policy = {
+            "Statement": [
+                {
+                    "Effect": "Allow",
+                    "Principal": "*",
+                    "Action": "sqs:SendMessage",
+                    "Condition": {operator: {"aws:SourceVpce": "vpce-1"}},
+                }
+            ]
+        }
+        assert (public_actions(policy) == ["sqs:SendMessage"]) is public
+
+    def test_ip_operators(self):
+        def policy(operator):
+            return {
+                "Statement": [
+                    {
+                        "Effect": "Allow",
+                        "Principal": "*",
+                        "Action": "s3:GetObject",
+                        "Condition": {operator: {"aws:SourceIp": "10.0.0.0/8"}},
+                    }
+                ]
+            }
+
+        assert public_actions(policy("IpAddress")) == []
+        assert public_actions(policy("NotIpAddress")) == ["s3:GetObject"]
+
+    @pytest.mark.parametrize(
+        ("statement", "admin"),
+        [
+            ({"NotAction": "iam:*", "Resource": "*"}, True),
+            ({"NotAction": ["iam:*", "organizations:*"], "Resource": ["*"]}, True),
+            ({"NotAction": "iam:*", "Resource": "arn:aws:s3:::b/*"}, False),
+            (
+                {
+                    "NotAction": "iam:*",
+                    "Resource": "*",
+                    "Condition": {"Bool": {"aws:MultiFactorAuthPresent": "true"}},
+                },
+                False,
+            ),
+            ({"Effect": "Deny", "NotAction": "iam:*", "Resource": "*"}, False),
+        ],
+    )
+    def test_full_admin_with_not_action(self, statement, admin):
+        assert grants_full_admin({"Statement": [{"Effect": "Allow", **statement}]}) is admin
+
     def test_full_admin(self):
         assert grants_full_admin(ADMIN)
         assert grants_full_admin(
@@ -118,6 +181,83 @@ def test_iam_flags_inline_admin_and_directly_attached_policies():
         ("SEC-020", "high"),
         ("SEC-021", "low"),
         ("SEC-003", "medium"),
+    ]
+
+
+ADMIN_ACCESS = {
+    "PolicyName": "AdministratorAccess",
+    "PolicyArn": "arn:aws:iam::aws:policy/AdministratorAccess",
+}
+
+
+def test_iam_flags_group_admin_and_administrator_access():
+    group = {
+        "Path": "/",
+        "GroupName": "ops",
+        "GroupId": "AGPAEXAMPLE000000000",
+        "Arn": f"arn:aws:iam::{ACCOUNT}:group/ops",
+        "CreateDate": NOW,
+        "GroupPolicyList": [{"PolicyName": "god", "PolicyDocument": ADMIN}],
+        "AttachedManagedPolicies": [ADMIN_ACCESS],
+    }
+    role = {
+        "Path": "/",
+        "RoleName": "admin",
+        "RoleId": "AROAEXAMPLE000000000",
+        "Arn": f"arn:aws:iam::{ACCOUNT}:role/admin",
+        "CreateDate": NOW,
+        "AttachedManagedPolicies": [ADMIN_ACCESS],
+        "PermissionsBoundary": {
+            "PermissionsBoundaryType": "Policy",
+            "PermissionsBoundaryArn": "arn:aws:iam::aws:policy/AdministratorAccess",
+        },
+    }
+    user = {
+        "Path": "/",
+        "UserName": "u",
+        "UserId": "AIDAEXAMPLE000000000",
+        "Arn": f"arn:aws:iam::{ACCOUNT}:user/u",
+        "CreateDate": NOW,
+        "AttachedManagedPolicies": [ADMIN_ACCESS],
+    }
+    with stubs(global_=("iam",)) as (ctx, s):
+        s["iam"].add_response(
+            "get_account_authorization_details",
+            {"RoleDetailList": [role], "UserDetailList": [user], "GroupDetailList": [group]},
+            {"Filter": ["User", "Role", "Group"]},
+        )
+        s["iam"].add_client_error("get_login_profile", "NoSuchEntity", "none")
+        found = run(ctx, analyze_iam)
+    assert checks(found) == [
+        ("SEC-023", "medium", f"arn:aws:iam::{ACCOUNT}:role/admin"),
+        ("SEC-020", "high", f"arn:aws:iam::{ACCOUNT}:group/ops"),
+        ("SEC-023", "high", f"arn:aws:iam::{ACCOUNT}:group/ops"),
+        ("SEC-023", "high", f"arn:aws:iam::{ACCOUNT}:user/u"),
+        ("SEC-021", "low", f"arn:aws:iam::{ACCOUNT}:user/u"),
+    ]
+
+
+def test_iam_caps_findings_and_keeps_the_most_severe(monkeypatch):
+    monkeypatch.setattr("aws_sec_agent.analyzers.iam_analyzer.MAX_FINDINGS", 2)
+
+    def role(name, policies=()):
+        return {
+            "Path": "/",
+            "RoleName": name,
+            "RoleId": "AROAEXAMPLE000000000",
+            "Arn": f"arn:aws:iam::{ACCOUNT}:role/{name}",
+            "CreateDate": NOW,
+            "AttachedManagedPolicies": list(policies),
+        }
+
+    roles = [role("a"), role("b"), role("c", [ADMIN_ACCESS])]
+    with stubs(global_=("iam",)) as (ctx, s):
+        s["iam"].add_response("get_account_authorization_details", {"RoleDetailList": roles})
+        found = run(ctx, analyze_iam)
+    assert [(f.check_id, f.severity) for f in found] == [
+        ("SEC-023", "medium"),
+        ("SEC-004", "low"),
+        ("SEC-000", "info"),
     ]
 
 
@@ -504,3 +644,14 @@ def test_public_resources():
         ("CMP-021", "high", fn),
     ]
     assert [f.service for f in found] == ["ec2", "ec2", "rds", "sqs", "lambda"]
+
+
+def test_per_resource_keeps_order_and_the_scan_context(monkeypatch):
+    from aws_sec_agent.analyzers import _shared
+    from aws_sec_agent.aws.context import ScanContext
+    from aws_sec_agent.aws.scan_scope import scan_region, scan_scope
+
+    monkeypatch.setattr(_shared, "RESOURCE_WORKERS", 4)
+    with scan_scope(ScanContext(region=REGION)):
+        out = _shared.per_resource(list(range(20)), lambda n: (n, scan_region()))
+    assert out == [(n, REGION) for n in range(20)]

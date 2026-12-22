@@ -69,7 +69,7 @@ Global analyzers run once per scan; regional ones run once per region in `--regi
 
 | Analyzer | Scope | Checks |
 | --- | --- | --- |
-| `iam` | global | Inline policies on roles and users, inline policies that allow `*` on `*`, managed policies attached directly to users, console users without MFA, roles without a permissions boundary. AWS service roles are skipped. |
+| `iam` | global | Inline policies on roles and users, inline policies on users, roles and groups that allow `*` on `*` (or `NotAction` on `*`), `AdministratorAccess` attached to a user, role or group, managed policies attached directly to users, console users without MFA, roles without a permissions boundary. AWS service roles are skipped. At most 500 findings, most severe first. |
 | `s3` | global | Account and bucket Block Public Access. |
 | `account` | global | Root user without MFA or with access keys (critical), no or weak password policy (CIS: 14 characters, 24 reused), active access keys unused for 90 days or older than 90 days, attached customer-managed policies that allow `*` on `*`. Recent root sign-ins are not checked: that needs the credential report, which only a write can create. |
 | `cloudtrail` | regional | No trail logging the region (a multi-region or organization trail counts); log file validation off and no KMS encryption on trails homed in the region. |
@@ -80,8 +80,8 @@ Global analyzers run once per scan; regional ones run once per region in `--regi
 | `config` | regional | No recorder or a stopped one; the 20 rules with the most noncompliant resources; the rest are named in one row. |
 | `kms` | regional | Automatic rotation off on enabled customer-managed symmetric keys. |
 | `secretsmanager` | regional | Secrets without automatic rotation. Reads metadata only, never secret values. |
-| `network` | regional | VPCs without a VPC-level flow log, security groups open to `0.0.0.0/0` or `::/0` (all traffic, and sensitive ports such as SSH, RDP and databases, are high), load balancer access logs, internet-facing load balancers without TLS, TLS policies older than 1.2, API Gateway domains on TLS 1.0. |
-| `data` | regional | RDS instances and clusters not encrypted or publicly accessible, EFS and ElastiCache not encrypted at rest. |
+| `network` | regional | VPCs without a VPC-level flow log, security groups open to `0.0.0.0/0` or `::/0` (all traffic, and sensitive ports such as SSH, RDP and databases, are high), load balancer access logs and internet-facing load balancers without TLS (Classic included), TLS policies older than 1.2, API Gateway domains (REST, HTTP and WebSocket) on TLS 1.0. Sensitive ports count for TCP (and memcached over UDP); a TCP rule over every port is all traffic. |
+| `data` | regional | RDS instances and clusters not encrypted or publicly accessible, EFS and ElastiCache not encrypted at rest, ElastiCache not requiring encryption in transit. |
 | `ebs` | regional | EBS encryption by default off; unencrypted volumes. |
 | `public-resources` | regional | EBS snapshots, RDS and Aurora snapshots and AMIs shared with everyone; SQS queue and Lambda function policies that allow anyone (`Principal: "*"`, or `NotPrincipal`, without a condition on source account, ARN, organization, VPC or IP; a condition whose value is `*` or `0.0.0.0/0` does not count). |
 | `compute` | regional | EC2 instances with a public IP or IMDSv1, launch templates allowing IMDSv1, deprecated Lambda runtimes, Lambda environment variable names that look like secrets (names only, never values), public EKS endpoints, EKS versions past standard support. |

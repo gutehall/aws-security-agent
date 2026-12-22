@@ -9,7 +9,7 @@ aws-sec-agent replaces StackWise for security scanning. This list maps each secu
 | SEC-001 IAM role has inline policies | Covered | `iam` SEC-001. AWS service roles are skipped. |
 | SEC-002 IAM user has no MFA | Covered | `iam` SEC-002, only for users with a console password: API-only users cannot use an MFA device to sign in. |
 | SEC-003 IAM user has inline policies | Covered | `iam` SEC-003 |
-| SEC-004 IAM role has no permissions boundary | Covered | `iam` SEC-004 (low). AWS service roles are skipped. |
+| SEC-004 IAM role has no permissions boundary | Covered | `iam` SEC-004 (low). AWS service roles are skipped. The `iam` analyzer lists at most 500 findings, most severe first, so a large account's SEC-004 rows cannot push out the rest. |
 | SEC-005 KMS key rotation disabled | Covered | `kms` SEC-005, for enabled customer-managed symmetric keys. AWS-managed keys rotate on their own. |
 | SEC-006 KMS key is AWS managed | Deferred | Informational only, and not a weakness: AWS-managed keys are rotated by AWS. |
 | SEC-007 Secret has rotation disabled | Covered | `secretsmanager` SEC-007. Secrets owned by another service (RDS, Redshift) are skipped. |
@@ -25,9 +25,10 @@ aws-sec-agent replaces StackWise for security scanning. This list maps each secu
 | SEC-017 | New | `account`: no password policy (medium), or one below CIS length and reuse (low). |
 | SEC-018 | New | `account`: active access key unused for 90 days. |
 | SEC-019 | New | `account`: active access key older than 90 days. |
-| SEC-020 | New | `iam`: inline policy allows `*` on `*`. |
+| SEC-020 | New | `iam`: inline policy on a user, role or group allows `*` on `*`, or `NotAction` on `*`. |
 | SEC-021 | New | `iam`: managed policy attached directly to a user. |
-| SEC-022 | New | `account`: attached customer-managed policy allows `*` on `*`. |
+| SEC-022 | New | `account`: attached customer-managed policy allows `*` on `*`, or `NotAction` on `*`. |
+| SEC-023 | New | `iam`: AWS-managed `AdministratorAccess` attached to a user or group (high) or a role (medium). |
 
 ## Logging
 
@@ -43,17 +44,17 @@ aws-sec-agent replaces StackWise for security scanning. This list maps each secu
 | --- | --- | --- |
 | NET-001 Default VPC in use | Deferred | Hygiene, not exposure: the default VPC's risk is its security groups, which NET-003..005 check. |
 | NET-002 VPC has no flow logs | Covered | `network` NET-002, for VPC-level flow logs. Subnet or interface flow logs do not count. |
-| NET-003 SSH open to 0.0.0.0/0 | Covered | `network` NET-003, IPv4 and IPv6, port ranges included. |
+| NET-003 SSH open to 0.0.0.0/0 | Covered | `network` NET-003, IPv4 and IPv6, port ranges included. Sensitive ports count for TCP only (and memcached over UDP). |
 | NET-004 RDP open to 0.0.0.0/0 | Covered | `network` NET-004, as NET-003. |
-| NET-005 Unrestricted ingress | Covered | `network` NET-005: high for all-traffic rules, medium for open rules without a sensitive port. |
-| NET-006 Load balancer access logs off | Covered | `network` NET-006 (low) |
-| NET-007 Load balancer HTTP only | Covered | `network` NET-007, internet-facing load balancers only. |
+| NET-005 Unrestricted ingress | Covered | `network` NET-005: high for all-traffic rules (protocol -1, or TCP over 0-65535), medium for open rules without a sensitive port. |
+| NET-006 Load balancer access logs off | Covered | `network` NET-006 (low), Application, Network and Classic Load Balancers. |
+| NET-007 Load balancer HTTP only | Covered | `network` NET-007, internet-facing load balancers only, Classic included. |
 | NET-008 Load balancer deletion protection off | Deferred | Resilience, not security: aws-arch-agent's scope. |
 | NET-009 NAT gateway in use | Out of scope | Cost: aws-finops-agent. |
 | NET-010 API Gateway throttling | Deferred | Abuse and cost control rather than exposure. |
 | NET-011 API Gateway API key | Deferred | API keys identify callers; they are not authentication. |
 | NET-012 | New | `network` NET-012: load balancer listener TLS policy allows TLS older than 1.2. |
-| NET-013 | New | `network` NET-013: API Gateway custom domain allows TLS 1.0. |
+| NET-013 | New | `network` NET-013: API Gateway custom domain (REST, HTTP or WebSocket API) allows TLS 1.0. |
 | NET-014 | New | `network` NET-014: a sensitive port other than SSH and RDP (databases, caches, Docker API ...) is open to the internet. |
 
 ## Data (data.yaml)
@@ -86,6 +87,7 @@ aws-sec-agent replaces StackWise for security scanning. This list maps each secu
 | DAT-024 | New | `public-resources`: RDS or Aurora snapshot is public. |
 | DAT-025 | New | `public-resources`: AMI is public. |
 | DAT-026 | New | `public-resources`: SQS queue policy allows anyone. |
+| DAT-027 | New | `data`: ElastiCache replication group or cluster does not require encryption in transit (off, or mode `preferred`). Serverless caches always encrypt, so they are not checked. |
 
 ## Compute (compute.yaml)
 

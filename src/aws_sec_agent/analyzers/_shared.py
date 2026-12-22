@@ -4,12 +4,26 @@ them, so the read-only scan in tests/aws_calls.py sees every call."""
 from __future__ import annotations
 
 import json
+from collections.abc import Callable, Sequence
+from typing import TypeVar
 from urllib.parse import unquote
 
+from aws_sec_agent.analyzer_registry import run_pool
 from aws_sec_agent.models import Finding, Severity
+
+T = TypeVar("T")
+R = TypeVar("R")
 
 # Findings one analyzer lists per region before it stops and says how many it left out.
 MAX_FINDINGS = 500
+# Per-resource calls (one per bucket, one per snapshot) one analyzer keeps in flight.
+RESOURCE_WORKERS = 8
+
+
+def per_resource(items: Sequence[T], task: Callable[[T], R]) -> list[R]:
+    """`task` over `items`, RESOURCE_WORKERS at a time, results in item order. The task runs
+    in the scan's context, so client handles work in it."""
+    return run_pool(items, RESOURCE_WORKERS, task)
 
 
 def error_code(error: BaseException) -> str:
@@ -81,6 +95,14 @@ _SCOPING_KEYS = frozenset(
 )
 
 
+# Condition operators that limit access to the values named. Negated operators (StringNotEquals,
+# NotIpAddress, ...) exclude callers instead; `...IfExists` and `ForAllValues:` also pass when
+# the key is missing, so neither scopes the statement.
+_SCOPING_OPERATORS = frozenset(
+    {"stringequals", "stringequalsignorecase", "stringlike", "arnequals", "arnlike", "ipaddress"}
+)
+
+
 def policy_document(raw: object) -> dict:
     """A policy as a dict: boto3 decodes most IAM documents, other services return JSON text,
     and some IAM shapes stay URL-encoded."""
@@ -125,8 +147,8 @@ def public_actions(raw: object) -> list[str]:
 
 
 def _scoped(condition: dict) -> bool:
-    for operator in condition.values():
-        if not isinstance(operator, dict):
+    for name, operator in condition.items():
+        if not isinstance(operator, dict) or not _scoping_operator(str(name)):
             continue
         for key, value in operator.items():
             values = {str(v) for v in _as_list(value)}
@@ -135,10 +157,20 @@ def _scoped(condition: dict) -> bool:
     return False
 
 
+def _scoping_operator(name: str) -> bool:
+    operator = name.lower().removeprefix("foranyvalue:")
+    return operator in _SCOPING_OPERATORS
+
+
 def grants_full_admin(raw: object) -> bool:
-    """True when an identity policy allows every action on every resource, unconditioned."""
+    """True when an identity policy allows every action on every resource, unconditioned.
+    Allow with NotAction on every resource counts too: it grants all but the listed actions.
+    """
     return any(
-        {str(a) for a in _as_list(s.get("Action"))} & {"*", "*:*"}
+        (
+            {str(a) for a in _as_list(s.get("Action"))} & {"*", "*:*"}
+            or ("NotAction" in s and "Action" not in s)
+        )
         and "*" in _as_list(s.get("Resource"))
         and not s.get("Condition")
         for s in _statements(policy_document(raw))

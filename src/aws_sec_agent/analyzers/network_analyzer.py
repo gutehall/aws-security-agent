@@ -1,5 +1,6 @@
 """Network exposure and TLS (StackWise NET-002..007, plus NET-012..014): VPC flow logs,
-security groups open to the internet, load balancer logging and TLS, API Gateway TLS."""
+security groups open to the internet, load balancer logging and TLS (Application, Network and
+Classic), API Gateway custom domain TLS (REST, HTTP and WebSocket APIs)."""
 
 from __future__ import annotations
 
@@ -9,7 +10,9 @@ from aws_sec_agent.models import Finding, Severity
 
 ec2 = regional_client("ec2")
 elbv2 = regional_client("elbv2")
+elb = regional_client("elb")
 apigateway = regional_client("apigateway")
+apigatewayv2 = regional_client("apigatewayv2")
 
 NAME = "network"
 OPEN_V4 = "0.0.0.0/0"
@@ -32,13 +35,18 @@ SENSITIVE_PORTS = {
     5601: "Kibana",
     2375: "Docker API",
 }
+# Sensitive ports by protocol: the list above is TCP; over UDP only memcached (reflection).
+_SENSITIVE = {"tcp": SENSITIVE_PORTS, "udp": {11211: "Memcached"}}
+_PROTOCOL_NAMES = {"6": "tcp", "17": "udp", "1": "icmp", "58": "icmpv6"}
 OLD_TLS = {"SSLv3", "TLSv1", "TLSv1.1"}
 
 
 def analyze_network() -> list[Finding]:
     return [
         *for_service("ec2", [*_flow_logs(), *_security_groups()]),
-        *for_service("elbv2", _load_balancers()),
+        # Classic Load Balancers share the elasticloadbalancing ARN service, which suppression
+        # maps to elbv2: same service here, so their suppress tags apply.
+        *for_service("elbv2", [*_load_balancers(), *_classic_load_balancers()]),
         *for_service("apigateway", _api_domains()),
     ]
 
@@ -72,11 +80,28 @@ def _open_ranges(perm: dict) -> list[str]:
     ]
 
 
-def _ports(perm: dict) -> tuple[int, int] | None:
-    """The port range a rule opens; None means every port (protocol -1)."""
-    if str(perm.get("IpProtocol")) == "-1":
+def _ports(perm: dict) -> tuple[str, int, int] | None:
+    """The protocol and port range a rule opens; None means all traffic: protocol -1, or TCP
+    over every port."""
+    protocol = str(perm.get("IpProtocol")).lower()
+    if protocol == "-1":
         return None
-    return int(perm.get("FromPort", 0)), int(perm.get("ToPort", 65535))
+    protocol = _PROTOCOL_NAMES.get(protocol, protocol)
+    start, end = int(perm.get("FromPort", 0)), int(perm.get("ToPort", 65535))
+    if protocol == "tcp" and start <= 0 and end >= 65535:
+        return None
+    return protocol, start, end
+
+
+def _where(perm: dict, span: tuple[str, int, int] | None) -> str:
+    if span is None:
+        protocol = str(perm.get("IpProtocol")).lower()
+        return "all ports" if protocol == "-1" else "all TCP ports"
+    protocol, start, end = span
+    if protocol not in _SENSITIVE:
+        return protocol  # ICMP and other protocols have no ports
+    ports = f"port {start}" if start == end else f"ports {start}-{end}"
+    return ports if protocol == "tcp" else f"{protocol.upper()} {ports}"
 
 
 def _security_groups() -> list[Finding]:
@@ -94,18 +119,14 @@ def _security_groups() -> list[Finding]:
                     continue
                 span = _ports(perm)
                 every_port = every_port or span is None
+                sensitive = SENSITIVE_PORTS if span is None else _SENSITIVE.get(span[0], {})
                 exposed += [
                     f"{port} ({label})"
-                    for port, label in SENSITIVE_PORTS.items()
-                    if (span is None or span[0] <= port <= span[1])
+                    for port, label in sensitive.items()
+                    if (span is None or span[1] <= port <= span[2])
                     and f"{port} ({label})" not in exposed
                 ]
-                where = (
-                    "all ports"
-                    if span is None
-                    else (f"port {span[0]}" if span[0] == span[1] else f"ports {span[0]}-{span[1]}")
-                )
-                rules.append(f"{where} from {', '.join(sources)}")
+                rules.append(f"{_where(perm, span)} from {', '.join(sources)}")
             if not rules:
                 continue
             check, severity, title = _classify(exposed, every_port)
@@ -152,16 +173,7 @@ def _load_balancers() -> list[Finding]:
                 )
             }
             if attributes.get("access_logs.s3.enabled") != "true":
-                findings.append(
-                    Finding(
-                        analyzer=NAME,
-                        check_id="NET-006",
-                        title="Load balancer access logging is off",
-                        severity="low",
-                        resource_id=arn,
-                        remediation="Enable access logs to an S3 bucket.",
-                    )
-                )
+                findings.append(_no_access_logs(arn))
             listeners = [
                 listener
                 for lpage in elbv2.get_paginator("describe_listeners").paginate(LoadBalancerArn=arn)
@@ -174,18 +186,7 @@ def _load_balancers() -> list[Finding]:
                 and not any(lst.get("Protocol") in ("HTTPS", "TLS") for lst in listeners)
             ):
                 findings.append(
-                    Finding(
-                        analyzer=NAME,
-                        check_id="NET-007",
-                        title="Internet-facing load balancer has no TLS listener",
-                        severity="medium",
-                        resource_id=arn,
-                        detail=", ".join(
-                            f"{lst.get('Protocol')}:{lst.get('Port')}" for lst in listeners
-                        ),
-                        remediation="Add an HTTPS or TLS listener with an ACM certificate and "
-                        "redirect HTTP to it.",
-                    )
+                    _no_tls(arn, [(lst.get("Protocol"), lst.get("Port")) for lst in listeners])
                 )
             for listener in listeners:
                 name = listener.get("SslPolicy")
@@ -217,18 +218,81 @@ def _load_balancers() -> list[Finding]:
     return findings
 
 
+def _classic_load_balancers() -> list[Finding]:
+    """NET-006 and NET-007 for Classic Load Balancers, which have no ARN: the name is the id."""
+    findings = []
+    for page in elb.get_paginator("describe_load_balancers").paginate():
+        for lb in page.get("LoadBalancerDescriptions", []):
+            name = lb["LoadBalancerName"]
+            log = (
+                elb.describe_load_balancer_attributes(LoadBalancerName=name)
+                .get("LoadBalancerAttributes", {})
+                .get("AccessLog")
+                or {}
+            )
+            if log.get("Enabled") is not True:
+                findings.append(_no_access_logs(name))
+            listeners = [d.get("Listener") or {} for d in lb.get("ListenerDescriptions") or []]
+            if (
+                lb.get("Scheme") == "internet-facing"
+                and listeners
+                and not any(lst.get("Protocol") in ("HTTPS", "SSL") for lst in listeners)
+            ):
+                findings.append(
+                    _no_tls(
+                        name,
+                        [(lst.get("Protocol"), lst.get("LoadBalancerPort")) for lst in listeners],
+                    )
+                )
+    return findings
+
+
+def _no_access_logs(resource_id: str) -> Finding:
+    return Finding(
+        analyzer=NAME,
+        check_id="NET-006",
+        title="Load balancer access logging is off",
+        severity="low",
+        resource_id=resource_id,
+        remediation="Enable access logs to an S3 bucket.",
+    )
+
+
+def _no_tls(resource_id: str, listeners: list[tuple[object, object]]) -> Finding:
+    return Finding(
+        analyzer=NAME,
+        check_id="NET-007",
+        title="Internet-facing load balancer has no TLS listener",
+        severity="medium",
+        resource_id=resource_id,
+        detail=", ".join(f"{protocol}:{port}" for protocol, port in listeners),
+        remediation="Add an HTTPS or TLS listener with an ACM certificate and redirect HTTP to it.",
+    )
+
+
 def _api_domains() -> list[Finding]:
+    """NET-013 for custom domains on TLS 1.0. The v1 API lists REST API domains, v2 also HTTP
+    and WebSocket API domains; a domain both list is reported once."""
+    old: dict[str, None] = {
+        domain.get("domainName", ""): None
+        for page in apigateway.get_paginator("get_domain_names").paginate()
+        for domain in page.get("items", [])
+        if domain.get("securityPolicy") == "TLS_1_0"
+    }
+    for page in apigatewayv2.get_paginator("get_domain_names").paginate():
+        for domain in page.get("Items", []):
+            configs = domain.get("DomainNameConfigurations") or []
+            if any(c.get("SecurityPolicy") == "TLS_1_0" for c in configs):
+                old.setdefault(domain.get("DomainName", ""), None)
     return [
         Finding(
             analyzer=NAME,
             check_id="NET-013",
             title="API Gateway custom domain allows TLS 1.0",
             severity="medium",
-            resource_id=domain.get("domainName", ""),
-            detail=f"Security policy {domain.get('securityPolicy')}.",
+            resource_id=name,
+            detail="Security policy TLS_1_0.",
             remediation="Set the domain's security policy to TLS_1_2.",
         )
-        for page in apigateway.get_paginator("get_domain_names").paginate()
-        for domain in page.get("items", [])
-        if domain.get("securityPolicy") == "TLS_1_0"
+        for name in old
     ]
