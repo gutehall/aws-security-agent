@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from botocore.exceptions import ClientError
 
-from aws_sec_agent.analyzers._shared import error_code, for_service, public_actions
+from aws_sec_agent.analyzers._shared import error_code, for_service, per_resource, public_actions
 from aws_sec_agent.aws.scan_scope import regional_client
 from aws_sec_agent.models import Finding
 
@@ -65,28 +65,43 @@ def _images() -> list[Finding]:
 
 
 def _rds_snapshots() -> list[Finding]:
-    findings = []
-    for page in rds.get_paginator("describe_db_snapshots").paginate(SnapshotType="manual"):
-        for snap in page.get("DBSnapshots", []):
-            name = snap["DBSnapshotIdentifier"]
-            attrs = (
-                rds.describe_db_snapshot_attributes(DBSnapshotIdentifier=name)
-                .get("DBSnapshotAttributesResult", {})
-                .get("DBSnapshotAttributes", [])
-            )
-            if _restorable_by_all(attrs):
-                findings.append(_public_rds(snap.get("DBSnapshotArn", name)))
-    for page in rds.get_paginator("describe_db_cluster_snapshots").paginate(SnapshotType="manual"):
-        for snap in page.get("DBClusterSnapshots", []):
-            name = snap["DBClusterSnapshotIdentifier"]
-            attrs = (
-                rds.describe_db_cluster_snapshot_attributes(DBClusterSnapshotIdentifier=name)
-                .get("DBClusterSnapshotAttributesResult", {})
-                .get("DBClusterSnapshotAttributes", [])
-            )
-            if _restorable_by_all(attrs):
-                findings.append(_public_rds(snap.get("DBClusterSnapshotArn", name)))
-    return findings
+    instance_snaps = [
+        snap
+        for page in rds.get_paginator("describe_db_snapshots").paginate(SnapshotType="manual")
+        for snap in page.get("DBSnapshots", [])
+    ]
+    found = per_resource(instance_snaps, _instance_snapshot)
+    cluster_snaps = [
+        snap
+        for page in rds.get_paginator("describe_db_cluster_snapshots").paginate(
+            SnapshotType="manual"
+        )
+        for snap in page.get("DBClusterSnapshots", [])
+    ]
+    found += per_resource(cluster_snaps, _cluster_snapshot)
+    return [finding for finding in found if finding is not None]
+
+
+def _instance_snapshot(snap: dict) -> Finding | None:
+    name = snap["DBSnapshotIdentifier"]
+    attrs = (
+        rds.describe_db_snapshot_attributes(DBSnapshotIdentifier=name)
+        .get("DBSnapshotAttributesResult", {})
+        .get("DBSnapshotAttributes", [])
+    )
+    return _public_rds(snap.get("DBSnapshotArn", name)) if _restorable_by_all(attrs) else None
+
+
+def _cluster_snapshot(snap: dict) -> Finding | None:
+    name = snap["DBClusterSnapshotIdentifier"]
+    attrs = (
+        rds.describe_db_cluster_snapshot_attributes(DBClusterSnapshotIdentifier=name)
+        .get("DBClusterSnapshotAttributesResult", {})
+        .get("DBClusterSnapshotAttributes", [])
+    )
+    return (
+        _public_rds(snap.get("DBClusterSnapshotArn", name)) if _restorable_by_all(attrs) else None
+    )
 
 
 def _restorable_by_all(attrs: list[dict]) -> bool:

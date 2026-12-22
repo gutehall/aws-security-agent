@@ -3,6 +3,12 @@ import os
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def one_resource_worker(monkeypatch):
+    """Per-resource calls in order: a Stubber answers in the order responses were queued."""
+    monkeypatch.setattr("aws_sec_agent.analyzers._shared.RESOURCE_WORKERS", 1)
+
+
 @pytest.fixture
 def aws_env(monkeypatch, tmp_path):
     """Isolate boto3 from the developer's ~/.aws and environment; no metadata endpoint calls.

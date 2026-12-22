@@ -9,9 +9,15 @@
 - `s3` no longer checks bucket default encryption (DAT-002): S3 encrypts every bucket by default since January 2023. The policy drops `s3:GetEncryptionConfiguration`.
 
 ### Added
+- `iam`: groups are scanned (SEC-020 on group inline policies), and SEC-023 flags AWS-managed `AdministratorAccess` attached to a user or group (high) or a role (medium).
+- `network`: Classic Load Balancers get NET-006 and NET-007; API Gateway HTTP and WebSocket API custom domains get NET-013.
+- `data`: DAT-027 (medium) when an ElastiCache replication group or cluster does not require encryption in transit.
 - `inspector2`: INS-001 (medium) when Inspector is not enabled in the region, read with `inspector2:BatchGetAccountStatus` (added to the policy).
 
 ### Fixed
+- Policies: a negated condition (`StringNotEquals`, `NotIpAddress`), `...IfExists` or `ForAllValues:` no longer counts as scoping a `*` principal, so such policies are reported as public. Allow with `NotAction` on `*` counts as full admin (SEC-020, SEC-022).
+- Security groups: sensitive ports count for TCP only (memcached also over UDP), so a UDP rule on port 22 is no longer SSH; a TCP rule over 0-65535 is all traffic (NET-005, high).
+- `iam` lists at most 500 findings, most severe first, with an info row for the rest. The per-bucket S3 and per-snapshot RDS calls run 8 at a time.
 - The MFA prompt works without `--profile` (an MFA profile from `AWS_PROFILE`, or the MCP server): botocore's own prompt no longer reads stdin.
 - An EKS cluster deleted during the scan is skipped instead of failing the `compute` analyzer.
 
