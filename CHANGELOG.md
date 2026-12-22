@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.0.0
 
 ### Changed
 - JSON `schemaVersion` 2: findings from GuardDuty, Security Hub, Access Analyzer and Inspector carry `sourceId`, the service's own finding id, and it is part of their `id`. Several such findings on one resource no longer share an id, so their ids differ from v0.1.0.
