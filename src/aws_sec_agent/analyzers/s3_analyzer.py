@@ -1,5 +1,8 @@
-"""S3 public access and default encryption (StackWise DAT-002, DAT-003, DAT-019). Global:
-runs once per scan. The account-level Block Public Access covers every bucket."""
+"""S3 public access (StackWise DAT-003, DAT-019). Global: runs once per scan. The
+account-level Block Public Access covers every bucket.
+
+There is no default-encryption check (StackWise DAT-002): since January 2023 S3 encrypts every
+bucket with SSE-S3 by default, so a bucket without default encryption no longer exists."""
 
 from __future__ import annotations
 
@@ -49,7 +52,6 @@ def analyze_s3() -> list[Finding]:
             name = bucket["Name"]
             if not account_blocks_all:
                 findings.extend(_bucket_block(name))
-            findings.extend(_bucket_encryption(name))
     return findings
 
 
@@ -74,31 +76,5 @@ def _bucket_block(name: str) -> list[Finding]:
             resource_id=name,
             detail=f"Off: {', '.join(off)}",
             remediation="Turn on Block Public Access for the bucket (or the account).",
-        )
-    ]
-
-
-def _bucket_encryption(name: str) -> list[Finding]:
-    try:
-        rules = (
-            s3.get_bucket_encryption(Bucket=name)
-            .get("ServerSideEncryptionConfiguration", {})
-            .get("Rules", [])
-        )
-    except ClientError as error:
-        code = error_code(error)
-        if code != "ServerSideEncryptionConfigurationNotFoundError":
-            return [unverified(NAME, "DAT-019", name, "the bucket's encryption", code)]
-        rules = []
-    if rules:
-        return []
-    return [
-        Finding(
-            analyzer=NAME,
-            check_id="DAT-002",
-            title="S3 bucket has no default encryption",
-            severity="high",
-            resource_id=name,
-            remediation="Set default encryption (SSE-S3 or SSE-KMS) on the bucket.",
         )
     ]

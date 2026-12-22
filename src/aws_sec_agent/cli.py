@@ -30,7 +30,8 @@ Scan one AWS account read-only and write a self-contained HTML security report.
 
 Options:
   --profile <name>        AWS profile from the shared config (default: the default credential chain)
-  --regions <a,b,...>     Regions to scan (default: the profile's region, else eu-west-1)
+  --regions <a,b,...>     Regions to scan (default: AWS_REGION, AWS_DEFAULT_REGION, the
+                          profile's region, else eu-west-1)
   --concurrency <n>       Analyzers in flight at once (default: {DEFAULT_CONCURRENCY})
   --out <file>            HTML report path (default: {DEFAULT_OUT})
   --json <file>           Also write the result as JSON
@@ -329,6 +330,20 @@ def configure_logging(env: Mapping[str, str] | None = None) -> None:
 # ---------------------------------------------------------------- run
 
 
+def _output_path(name: str) -> str:
+    """The resolved path for a report file. Creates the parent directory and raises OSError
+    when the file cannot be written there.
+    """
+    path = Path(name).resolve()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_dir():
+        raise IsADirectoryError(f"{path} is a directory")
+    target = path if path.exists() else path.parent
+    if not os.access(target, os.W_OK):
+        raise PermissionError(f"{target} is not writable")
+    return str(path)
+
+
 def _open_file(path: str) -> None:
     if sys.platform == "darwin":
         command = ["open", path]
@@ -384,6 +399,13 @@ def _scan(options: CliOptions) -> int:
     from aws_sec_agent.report import render_html, render_json
     from aws_sec_agent.scan import ScanRequest, caller_account, run_pipeline
 
+    # Check the output paths first: a scan takes minutes, and a failed write would lose it.
+    try:
+        html_path = _output_path(options.out)
+        json_path = _output_path(options.json) if options.json else None
+    except OSError as error:
+        sys.stderr.write(f"Cannot write the report: {error}\n")
+        return 1
     try:
         regions = options.regions or default_regions(options.profile)
     except BotoCoreError as error:  # a malformed shared config file
@@ -420,9 +442,7 @@ def _scan(options: CliOptions) -> int:
         progress.stop()
         ctx.destroy()
 
-    html_path = str(Path(options.out).resolve())
     Path(html_path).write_text(render_html(data), encoding="utf-8")
-    json_path = str(Path(options.json).resolve()) if options.json else None
     if json_path:
         Path(json_path).write_text(render_json(data), encoding="utf-8")
 

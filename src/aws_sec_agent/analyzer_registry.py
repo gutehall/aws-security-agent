@@ -63,7 +63,7 @@ BUILT_IN_ANALYZERS: Mapping[str, AnalyzerEntry] = {
         "global",
         "s3_analyzer",
         "analyze_s3",
-        "Account and bucket Block Public Access, bucket default encryption.",
+        "Account and bucket Block Public Access.",
     ),
     "account": AnalyzerEntry(
         "global",
@@ -82,7 +82,7 @@ BUILT_IN_ANALYZERS: Mapping[str, AnalyzerEntry] = {
         "regional",
         "inspector_analyzer",
         "analyze_inspector",
-        "Active critical and high Inspector vulnerability findings.",
+        "Active critical and high Inspector vulnerability findings; Inspector enabled.",
     ),
     "guardduty": AnalyzerEntry(
         "regional",

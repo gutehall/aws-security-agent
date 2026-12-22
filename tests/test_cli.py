@@ -129,6 +129,25 @@ class TestEmptyScan:
         assert "sts:GetCallerIdentity" in capsys.readouterr().err
         assert not out.exists()
 
+    def test_creates_a_missing_report_directory(self, monkeypatch, tmp_path):
+        stub_sts(monkeypatch)
+        out, js = tmp_path / "new" / "r.html", tmp_path / "other" / "r.json"
+        assert main(["--regions", "eu-west-1", "--out", str(out), "--json", str(js)]) == 0
+        assert out.exists() and js.exists()
+
+
+@pytest.mark.parametrize("flag", ["--out", "--json"])
+def test_an_unwritable_report_path_exits_1_before_the_scan(monkeypatch, tmp_path, capsys, flag):
+    regions = stub_sts(monkeypatch)
+    blocker = tmp_path / "file"
+    blocker.write_text("")
+    argv = ["--regions", "eu-west-1", "--out", str(tmp_path / "r.html")]
+    assert main([*argv, flag, str(blocker / "r")]) == 1
+    assert "Cannot write the report" in capsys.readouterr().err
+    assert regions == []  # no AWS call was made
+    assert main(["--regions", "eu-west-1", "--out", str(tmp_path)]) == 1
+    assert "is a directory" in capsys.readouterr().err
+
 
 def test_open_file_never_goes_through_a_shell(monkeypatch):
     calls = []

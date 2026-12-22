@@ -102,6 +102,7 @@ def _finding(raw: dict) -> Finding:
         title=raw.get("Title", finding_type),
         severity=_severity(float(raw.get("Severity") or 0)),
         resource_id=instance or resource.get("ResourceType") or raw.get("Id", ""),
+        source_id=raw.get("Id", ""),
         detail=f"{finding_type}: {raw.get('Description', '')}",
         remediation=f"Investigate the {finding_type} finding; see {FINDING_TYPES_URL}",
     )

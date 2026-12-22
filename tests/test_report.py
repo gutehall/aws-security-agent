@@ -60,7 +60,7 @@ def test_json_is_camel_case_and_round_trips():
     text = render_json(data)
     raw = json.loads(text)
     assert raw["accountId"] == "123456789012"
-    assert raw["schemaVersion"] == 1 and raw["version"] == __version__
+    assert raw["schemaVersion"] == 2 and raw["version"] == __version__
     assert raw["generatedAt"] == "2026-12-11T09:00:00+00:00"
     assert raw["findings"][0]["resourceId"] == "arn:a"
     assert raw["findings"][0]["label"] == {"verdict": "confirm", "why": "real", "model": "m"}

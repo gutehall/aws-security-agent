@@ -63,6 +63,7 @@ def _finding(raw: dict) -> Finding:
         title=f"{raw.get('resourceType', 'Resource')} is shared outside the zone of trust",
         severity="high" if public else "medium",
         resource_id=raw.get("resource", raw.get("id", "")),
+        source_id=raw.get("id", ""),
         detail=f"Access for {who}" + (f": {actions}" if actions else ""),
         remediation="Remove the access from the resource policy if it is not intended, or "
         "archive the finding in Access Analyzer.",

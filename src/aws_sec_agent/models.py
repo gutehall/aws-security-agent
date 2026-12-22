@@ -19,7 +19,7 @@ Source = Literal["rule", "securityhub", "inspector2", "guardduty", "access-analy
 Verdict = Literal["confirm", "false_positive", "unsure"]
 
 # Bumped when a field in the --json output is renamed, removed, or changes meaning.
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 class _Model(BaseModel):
@@ -54,12 +54,20 @@ class Finding(_Model):
     # apart and left out of the counts.
     suppressed: str | None = None
     label: Label | None = None
+    # The AWS security service's own id for the finding (GuardDuty, Access Analyzer, Security
+    # Hub, Inspector). One resource can carry several of them, so it is part of `id`.
+    source_id: str = ""
 
     @computed_field  # type: ignore[prop-decorator]
     @property
     def id(self) -> str:
-        """Stable across scans: the same check on the same resource and region keeps its id."""
-        key = "\x1f".join((self.analyzer, self.check_id, self.resource_id, self.region or ""))
+        """Stable across scans: the same check on the same resource and region keeps its id.
+        A finding from an AWS security service also keys on that service's finding id.
+        """
+        parts = [self.analyzer, self.check_id, self.resource_id, self.region or ""]
+        if self.source_id:
+            parts.append(self.source_id)
+        key = "\x1f".join(parts)
         return "f_" + hashlib.sha256(key.encode()).hexdigest()[:12]
 
 

@@ -65,6 +65,27 @@ class TestCredentials:
         resolver = ctx.session._session.get_component("credential_provider")
         assert resolver.get_provider("assume-role")._prompter is prompt_for_mfa_code
 
+    def test_aws_profile_with_mfa_uses_the_prompter_without_a_profile_argument(
+        self, aws_env, monkeypatch
+    ):
+        # The MCP server leaves the profile out; botocore's getpass must not read its stdin.
+        aws_env(
+            credentials_body=CREDENTIALS,
+            config_body=(
+                "[profile mfa]\nrole_arn = arn:aws:iam::123456789012:role/r\n"
+                "source_profile = default\nmfa_serial = arn:aws:iam::123456789012:mfa/me\n"
+            ),
+        )
+        monkeypatch.setenv("AWS_PROFILE", "mfa")
+        monkeypatch.setattr("sys.stdin", io.StringIO("123456\n"))
+        monkeypatch.setattr(
+            "botocore.credentials.AssumeRoleCredentialFetcher._create_client",
+            lambda self: mock.Mock(),
+        )
+        ctx = ScanContext(region="eu-west-1")
+        with pytest.raises(RuntimeError, match=r"requires MFA"):
+            access_key(ctx.regional_client("ec2"))
+
     def test_resolves_credentials_once_across_clients(self, aws_env):
         aws_env(credentials_body=CREDENTIALS)
         ctx = ScanContext(profile="prod", region="eu-west-1")
@@ -214,6 +235,14 @@ class TestDefaultRegions:
         aws_env(config_body="[default]\nregion = us-west-2\n[profile prod]\nregion = eu-north-1\n")
         monkeypatch.setenv("AWS_PROFILE", "prod")
         assert default_regions() == ["eu-north-1"]
+
+    def test_environment_region_wins_over_the_shared_config(self, aws_env, monkeypatch):
+        aws_env(config_body="[default]\nregion = us-west-2\n[profile prod]\nregion = eu-north-1\n")
+        monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+        assert default_regions("prod") == ["us-east-1"]
+        assert default_regions() == ["us-east-1"]
+        monkeypatch.setenv("AWS_REGION", "ap-south-1")
+        assert default_regions() == ["ap-south-1"]
 
     def test_falls_back_to_eu_west_1(self, aws_env, monkeypatch, tmp_path):
         aws_env(config_body="[profile prod]\noutput = json\n")

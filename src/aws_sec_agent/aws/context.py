@@ -13,7 +13,7 @@ from typing import Any
 
 import boto3
 from botocore.configloader import load_config
-from botocore.exceptions import ConfigNotFound
+from botocore.exceptions import ConfigNotFound, UnknownCredentialError
 
 # IAM, STS and the other global services are served from us-east-1.
 GLOBAL_REGION = "us-east-1"
@@ -29,17 +29,21 @@ class ScanContext:
     credential chain (environment, AWS_PROFILE, container or instance role).
     Client creation is serialised, so analyzers on worker threads can share one context.
     Credentials are resolved once and the same (refreshable) credential object is shared by
-    every client, so a profile with `mfa_serial` prompts for the code only once.
+    every client, so a profile with `mfa_serial` prompts for the code only once. The MFA
+    prompt is this module's (stderr, refused without a terminal) either way, also when
+    AWS_PROFILE names the MFA profile.
     """
 
     def __init__(self, *, profile: str | None = None, region: str) -> None:
         self.profile = profile
         self.session = boto3.Session(profile_name=profile) if profile else boto3.Session()
-        if profile:
-            resolver = self.session._session.get_component("credential_provider")
-            role_provider = resolver.get_provider("assume-role")
-            if role_provider is not None:
-                role_provider._prompter = prompt_for_mfa_code
+        # Also without a profile: AWS_PROFILE can name an MFA profile too, and botocore's own
+        # getpass prompt would block (or read the MCP server's JSON-RPC stream on stdin).
+        resolver = self.session._session.get_component("credential_provider")
+        try:
+            resolver.get_provider("assume-role")._prompter = prompt_for_mfa_code
+        except UnknownCredentialError:
+            pass
         self._credentials: Any = None
         self._region = region
         self._regional: dict[str, Any] = {}
@@ -122,9 +126,12 @@ def prompt_for_mfa_code(prompt: str) -> str:
 
 
 def default_regions(profile: str | None = None) -> list[str]:
-    """Regions to scan when `--regions` is not given: the profile's region in the shared
-    config file, otherwise eu-west-1.
+    """Regions to scan when `--regions` is not given: AWS_REGION, then AWS_DEFAULT_REGION,
+    then the profile's region in the shared config file, otherwise eu-west-1.
     """
+    for variable in ("AWS_REGION", "AWS_DEFAULT_REGION"):
+        if region := os.environ.get(variable):
+            return [region]
     name = profile if profile is not None else os.environ.get("AWS_PROFILE", "default")
     path = os.path.expanduser(os.environ.get("AWS_CONFIG_FILE") or "~/.aws/config")
     try:
